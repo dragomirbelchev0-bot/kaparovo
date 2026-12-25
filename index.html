@@ -2146,7 +2146,7 @@ const pfNewClient=()=>hex(crypto.getRandomValues(new Uint8Array(6)));
 const PF={st:null,cur:null,live:false,pause:0,q:[]};
 function pfLoad(acct){if(!acct.pf||!acct.pf.server)acct.pf={server:pfNewServer(),client:pfNewClient(),nonce:0,prev:null};PF.st=acct.pf;PF.cur=null;PF.live=false}
 const pfBusy=()=>PF.live||!!BJ_OPEN;
-function pfBegin(game){const st=PF.st;if(!st)return;st.nonce++;PF.cur={server:st.server,client:st.client,nonce:st.nonce,game,buf:[],i:0};PF.live=true;PF.q.push({game,nonce:st.nonce,client:st.client,hash:sha256hex(st.server)});if(PF.q.length>50)PF.q.shift();accPersist()}
+function pfBegin(game){const st=PF.st;if(!st)return;st.nonce++;PF.cur={server:st.server,client:st.client,nonce:st.nonce,game,buf:[],i:0};PF.live=true;if(game!=='Plinko')PF.q=PF.q.filter(x=>x.game!==game);PF.q.push({game,nonce:st.nonce,client:st.client,hash:sha256hex(st.server)});if(PF.q.length>50)PF.q.shift();accPersist()}
 function pfNext(){const c=PF.cur;if(c.i>=c.buf.length)c.buf.push(...pfRoundFloats(c.server,c.client,c.nonce,c.buf.length/8));return c.buf[c.i++]}
 function pfRotate(newClient){const st=PF.st;if(!st)return null;const prev={server:st.server,client:st.client,nonce:st.nonce};st.prev=prev;st.server=pfNewServer();st.client=(newClient||'').trim().slice(0,64)||st.client;st.nonce=0;PF.cur=null;accPersist();return prev}
 /* --- game result mappings (identical to how each original uses the floats) --- */
@@ -2343,7 +2343,7 @@ function plinko(){
   const reset=()=>{table=plinkoTable(n,risk);for(const k in flash)delete flash[k];for(const k in pegs)delete pegs[k];draw(performance.now())};
   segWire(s,'prisk',v=>{risk=v;reset()});s.querySelector('#prows').oninput=e=>{n=+e.target.value;s.querySelector('#prn').textContent=n;reset()};
   reset();
-  s._close=()=>{if(pending>0)setBal(pending)};
+  s._close=()=>{if(pending>0)setBal(pending);PF.q=PF.q.filter(x=>x.game!=='Plinko')};
 }
 
 /* ---------- Keno ---------- */
@@ -2560,11 +2560,11 @@ function crash(){
     const e=Math.min(1,(now-boomT)/520),q=1-Math.pow(1-e,3);[['#f0304a',46],['#ff8a1f',34],['#ffd34a',21],['#fff',9]].forEach(([cc,rr],n)=>{const R2=rr*(.35+.95*q)*(1-Math.max(0,e-.45)*.55);c.fillStyle=cc;c.beginPath();for(let i=0;i<22;i++){const a=i*TAU/22+n*.2,z=i%2?R2:R2*(.6+.12*Math.sin(i*7+n));c.lineTo(ex+Math.cos(a)*z,ey+Math.sin(a)*z)}c.closePath();c.fill()});
     for(let i=0;i<14;i++){const a=i*2.4,d=(38+((i*37)%46))*q,z=4*(1-e*.7);c.save();c.translate(ex+Math.cos(a)*d,ey+Math.sin(a)*d+18*e*e);c.rotate(a+e*6);c.fillStyle=['#5b2bff','#eef1ff','#ffc02e'][i%3];c.fillRect(-z,-z,z*2,z*1.3);c.restore()}}
   function boom(m,tc){boomT=performance.now();(function f(){if(st||!s.isConnected)return;draw(m,tc,true);if(performance.now()-boomT<540)requestAnimationFrame(f)})()}
-  function ui(){act.textContent=!st?'Bet':st.cashed?'Waiting for crash…':`Cash out ${fmt(st.bet*st.m)}`;act.disabled=!!(st&&st.cashed);act.classList.toggle('cash',!!st&&!st.cashed)}
+  function ui(){act.textContent=!st?'Bet':st.cashed?'Waiting for crash…':`Cash out ${fmt(st.bet*st.m)}`;act.disabled=!!(st&&(st.cashed||st.m<1.01));act.classList.toggle('cash',!!st&&!st.cashed)}
   function cashout(m){st.cashed=m;SFX.play('cash');setTimeout(()=>SFX.play(m>=10?'bigwin':'win'),120);const p=st.bet*m;setBal(p);winPop(s,m,p);msg(s,`Cashed out at ${m.toFixed(2)}× · ${fmt(p)}`,'win')}
   function finish(){const cp=st.cp;SFX.engineStop();SFX.play('crashed');if(!st.cashed)setTimeout(()=>SFX.play('lose'),250);roundEnd(st.bet,st.cashed?st.bet*st.cashed:0,null,{point:cp,cashed:st.cashed||0});s.querySelector('#cmult').textContent=cp.toFixed(2)+'×';s.querySelector('#cmult').className='cmult lose';
     if(!st.cashed)msg(s,`Crashed at ${cp.toFixed(2)}× · lost ${fmt(st.bet)}`,'lose');hist(s,cp.toFixed(2)+'×',cp>=2);st=null;lock(s,false);ui()}
-  act.onclick=()=>{if(st){if(!st.cashed){cashout(Math.floor(st.m*100)/100);ui()}return}
+  act.onclick=()=>{if(st){if(!st.cashed&&st.m>=1.01){cashout(Math.floor(st.m*100)/100);ui()}return}
     const b=bet();if(!take(b))return;const auto=Math.max(1.01,+s.querySelector('#cauto').value||0);
     SFX.engineStart();const u=1-rand();st={bet:b,auto,cp:Math.max(1,Math.floor(.99/u*100)/100),t0:performance.now(),m:1,cashed:0};{const F=takeForce('Crash');if(F==='win')st.cp=Math.max(st.cp,Math.round(Math.max(auto*1.6,25)*100)/100);if(F==='lose')st.cp=1}lock(s,true);msg(s,'');s.querySelector('#cmult').className='cmult';ui();
     requestAnimationFrame(function f(now){if(!st)return;if(!s.isConnected){s._close();return}
@@ -4759,7 +4759,7 @@ const PNL={};let pnlGame=null,pnlOpen=false;
 try{Object.assign(PNL,JSON.parse(localStorage.getItem('volta_pnl')||'{}'));pnlOpen=localStorage.getItem('volta_pnl_open')==='1'}catch(e){}
 const pnlOf=g=>PNL[g]||(PNL[g]={bets:0,wins:0,losses:0,wagered:0,profit:0,series:[0]});
 function pnlSave(){try{localStorage.setItem('volta_pnl',JSON.stringify(PNL));localStorage.setItem('volta_pnl_open',pnlOpen?'1':'0')}catch(e){}}
-function roundEnd(stake,payout,rake,detail){PF.live=false;FORCE_DECK.length=0;payout=cents(payout);if(AUTO.onEnd&&curGame&&AUTO.run&&AUTO.run.s===curGame)AUTO.onEnd(stake,payout);if(!pnlGame||!(stake>0))return;if(!ADMIN.forced)accrueRake(pnlGame,rake||[[stake,HOUSE_EDGE[pnlGame]??.01]]);if(pnlGame!=='Plinko'&&pnlGame!=='Crash')setTimeout(()=>SFX.play(payout>=stake*10?'bigwin':payout>stake?'win':payout===stake?'push':payout>0?'push':'lose'),pnlGame==='Mines'&&payout===0?350:0);recordBet(pnlGame,stake,Math.round(payout*100)/100,detail);const p=pnlOf(pnlGame);const net=Math.round((payout-stake)*100)/100;
+function roundEnd(stake,payout,rake,detail){PF.live=false;FORCE_DECK.length=0;payout=cents(payout);if(AUTO.onEnd&&curGame&&AUTO.run&&AUTO.run.s===curGame)AUTO.onEnd(stake,payout);if(!(stake>0)){const qi=PF.q.findIndex(x=>x.game===curGame?.dataset.pf);if(qi>=0)PF.q.splice(qi,1)}if(!pnlGame||!(stake>0))return;if(!ADMIN.forced)accrueRake(pnlGame,rake||[[stake,HOUSE_EDGE[pnlGame]??.01]]);if(pnlGame!=='Plinko'&&pnlGame!=='Crash')setTimeout(()=>SFX.play(payout>=stake*10?'bigwin':payout>stake?'win':payout===stake?'push':payout>0?'push':'lose'),pnlGame==='Mines'&&payout===0?350:0);const tested=ADMIN.forced;recordBet(pnlGame,stake,Math.round(payout*100)/100,detail);if(tested)return;const p=pnlOf(pnlGame);const net=Math.round((payout-stake)*100)/100;
   p.bets++;p.wagered=Math.round((p.wagered+stake)*100)/100;p.profit=Math.round((p.profit+net)*100)/100;if(net>0)p.wins++;else if(net<0)p.losses++;
   p.series.push(p.profit);if(p.series.length>300)p.series.splice(1,p.series.length-300);pnlSave();drawPnl()}
 const usd=v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
