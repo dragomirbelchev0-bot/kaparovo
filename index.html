@@ -2132,8 +2132,8 @@ function tabTake(){try{localStorage.setItem('volta_tab',TAB.id+':'+Date.now())}c
 setInterval(()=>{if(uname&&!TAB.off)try{localStorage.setItem('volta_tab_live',Date.now());localStorage.setItem('volta_tab_who',TAB.id)}catch(e){}},1500);
 window.addEventListener('storage',async e=>{if(e.key==='volta_tab_ack'&&TAB.ack){TAB.ack();TAB.ack=null;return}
   if(e.key!=='volta_tab'||!e.newValue||e.newValue.startsWith(TAB.id+':')||!uname||TAB.off)return;
-  if(AUTO.run)AUTO.run.stop=true;try{closeGame(false);saveAccount();clearTimeout(accSyncT);accSyncT=0;await accPushNow()}catch(x){}TAB.off=true;try{localStorage.setItem('volta_tab_ack',TAB.id+Date.now())}catch(x){}
-  const d=document.createElement('div');d.className='taboff';d.innerHTML='<div class="vload"><i style="animation:none"></i></div><h3>Volta is open in another tab</h3><p>To keep your balance correct, you can play in one tab at a time.</p><button class="btn primary">Use Volta here</button>';d.querySelector('button').onclick=()=>location.reload();document.body.append(d)});
+  if(AUTO.run)AUTO.run.stop=true;try{closeGame(false);saveAccount();clearTimeout(accSyncT);accSyncT=0;await accPushNow()}catch(x){}try{localStorage.setItem('volta_tab_ack',TAB.id+Date.now())}catch(x){}
+  accFreeze('Volta is open in another tab','To keep your balance correct, you can play in one tab at a time.')});
 addEventListener('pagehide',()=>{try{if(localStorage.getItem('volta_tab_who')===TAB.id)localStorage.removeItem('volta_tab_live')}catch(e){}});
 
 /* ================= Lobby UI ================= */
@@ -2261,7 +2261,7 @@ const WELCOME_BONUS=1;  // USD, credited in USDT
 function showWelcome(){const s=modal(`<div class="welc"><div class="welc-i">${coinIcon('USDT')}</div><h3>Welcome to Volta!</h3><p>Your <b>${usd(WELCOME_BONUS)} welcome bonus</b> has been added to your USDT balance. Good luck!</p><button class="btn primary big" data-close>Start playing</button></div>`);s.querySelector('.modal').classList.add('welcm')}
 /* Winnings round DOWN to the cent and charges round UP. Rounding to the nearest cent let tiny bets win more than they should. */
 const cents=x=>Math.floor(x*100+1e-6)/100,centsUp=x=>Math.ceil(x*100-1e-6)/100;
-function setBal(d){balance=Math.round((balance+(d>=0?cents(d):-centsUp(-d)))*100)/100;renderBal()}
+function setBal(d){balance=Math.round((balance+(d>=0?cents(d):-centsUp(-d)))*100)/100;moneySave();renderBal()}
 
 function openWallet(tab='deposit'){
   if(balance===null)return openAuth('register');
@@ -2592,9 +2592,9 @@ function winPop(s,m,amt,extra){const host=s.querySelector('.gboard');if(!host)re
 /* $0 bets on Volta Originals are demo rounds: the game plays normally but no money moves and nothing is recorded */
 let DEMO_BET=false,demoTold=false;
 let BJ_OPEN=null; // unfinished Blackjack hand, saved with the account so it survives leaving the game or reloading
-function take(b,more){if(more&&curGame){if(b>balance+1e-9){toast('Not enough balance');return false}if(b>0)setBal(-b);SFX.play('bet');return true}curGame?.querySelector('.wpop')?.remove();if(balance===null){openAuth('register');toast('Create an account to place bets');return false}
+function take(b,more){if(TAB.off)return false;if(accOffline()&&b>0){toast('Connection lost. You can bet again as soon as you are back online');accPushNow();return false}if(more&&curGame){if(b>balance+1e-9){toast('Not enough balance');return false}if(b>0)setBal(-b);SFX.play('bet');return true}curGame?.querySelector('.wpop')?.remove();if(balance===null){openAuth('register');toast('Create an account to place bets');return false}
   if(b===0&&curGame?.dataset.pf){DEMO_BET=true;if(!demoTold){demoTold=true;toast('Demo round: $0 bet, just for fun')}SFX.play('bet');AUTO.took=true;pfBegin(curGame.dataset.pf);return true}
-  DEMO_BET=false;if(!(b>0)){toast('Enter a bet above 0');return false}setTimeout(saveAccount);if(b>balance+1e-9){toast('Not enough balance. Deposit to keep playing');return false}setBal(-b);SFX.play('bet');AUTO.took=true;if(curGame?.dataset.pf)pfBegin(curGame.dataset.pf);else PF.cur=null;return true}
+  DEMO_BET=false;if(!(b>0)){toast('Enter a bet above 0');return false}if(b>balance+1e-9){toast('Not enough balance. Deposit to keep playing');return false}setBal(-b);SFX.play('bet');AUTO.took=true;if(curGame?.dataset.pf)pfBegin(curGame.dataset.pf);else PF.cur=null;return true}
 function binom(n,k){let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r}
 function roundMult(m){return m>=100?Math.round(m):m>=10?Math.round(m*10)/10:Math.round(m*100)/100}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -2807,7 +2807,7 @@ function blackjack(){
   // everything needed to carry on with the hand later, including its place in the seed's number stream
   function save(){if(!st||st.over)return;const {hands,dealer,i,hide,dealt,opened,peek,splitA,pp,t3,ins,insAsked,insDone,sidePay,insPay,sideDone,sideHtml,p0,forced,demo}=st,c=PF.cur;
     BJ_OPEN={hands:hands.map(h=>({cards:h.cards.slice(),bet:h.bet,done:!!h.done,dbl:!!h.dbl})),dealer:dealer.slice(),i,hide,dealt,opened,peek,splitA,pp,t3,ins,insAsked,insDone,sidePay,insPay,sideDone,sideHtml,p0,forced,demo,
-      deck:FORCE_DECK.slice(),pf:c?{server:c.server,client:c.client,nonce:c.nonce,i:c.i}:null}}
+      deck:FORCE_DECK.slice(),pf:c?{server:c.server,client:c.client,nonce:c.nonce,i:c.i}:null};moneySave()}
   function setBtns(){save();const h=st&&!st.over&&st.hands[st.i];const ok=!!h&&!busy;
     B('bhit').disabled=B('bstand').disabled=!ok;B('bdbl').disabled=!(ok&&h.cards.length===2&&balance>=h.bet);
     B('bsplit').disabled=!(ok&&st.hands.length===1&&h.cards.length===2&&Math.min(10,h.cards[0].r)===Math.min(10,h.cards[1].r)&&balance>=h.bet);
@@ -3279,7 +3279,13 @@ let ACC_TOKEN=null;try{ACC_TOKEN=localStorage.getItem('volta_token')}catch(e){}
 async function accCall(path,body,method,keep){const bs=body?JSON.stringify(body):'';const r=await fetch(accApi()+path,{method:method||(body?'POST':'GET'),keepalive:!!keep&&bs.length<60000,headers:{'content-type':'application/json',...(ACC_TOKEN?{authorization:'Bearer '+ACC_TOKEN}:{})},body:body?JSON.stringify(body):undefined});
   let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw Object.assign(new Error(j.error||'Request failed'),{status:r.status,data:j});return j}
 function accReloadLocal(){try{const fresh=JSON.parse(localStorage.getItem(ACC_KEY)||'{}');const me=uname?uname.toLowerCase():null;for(const k in fresh){if(k!==me)ACCOUNTS[k]=fresh[k];else{if(fresh[k].pending?.length)ACCOUNTS[k].pending=fresh[k].pending;if(fresh[k].forceNext)ACCOUNTS[k].forceNext=fresh[k].forceNext}}}catch(e){}}
-function accAdopt(rec){const k=rec.name.toLowerCase();ACCOUNTS[k]={...(ACCOUNTS[k]||{}),...rec,data:rec.data||ACCOUNTS[k]?.data||blankData()};accPersist();return ACCOUNTS[k]}
+function accAdopt(rec){const k=rec.name.toLowerCase();try{const f=JSON.parse(localStorage.getItem(ACC_KEY)||'{}')[k];if(f&&(+f.data?.rev||0)>=(+ACCOUNTS[k]?.data?.rev||0))ACCOUNTS[k]=f}catch(e){}
+  const L=ACCOUNTS[k],lr=+(L&&L.data&&L.data.rev)||0,sr=+(rec.data&&rec.data.rev)||0,id={name:rec.name,email:rec.email,joined:rec.joined,isAdmin:rec.isAdmin};let a;
+  const own=L&&((L.sent||[]).find(x=>x.r===sr)||(L.sync&&L.sync.rev===sr?{r:sr,w:L.sync.wallet}:null));if(lr>sr&&(!L.sync||own)){ // this browser has bets the server has not received yet: keep them, and add anything the server credited meanwhile
+    a={...L,...id};const sw=rec.data&&rec.data.wallet,bw=own&&own.w;if(sw&&bw)for(const c in {...sw,...bw}){const d=Math.round(((+sw[c]||0)-(+bw[c]||0))*100)/100;if(d)a.data.wallet[c]=Math.max(0,Math.round(((+a.data.wallet[c]||0)+d)*100)/100)}}
+  else if(lr&&lr===sr&&COINS.every(([c])=>Math.abs((+L.data.wallet[c]||0)-(+(rec.data.wallet||{})[c]||0))<.005))a={...L,...rec,data:L.data};
+  else a={...(L||{}),...rec,data:rec.data||(L&&L.data)||blankData()};
+  a.sync={rev:sr,wallet:{...((rec.data&&rec.data.wallet)||{})}};NET.mine=new Set([sr,+(a.data.rev)||0,...(a.sent||[]).map(x=>x.r)]);NET.checkAt=Date.now();NET.failAt=0;accLast='';ACCOUNTS[k]=a;accPersist();return a}
 function applyPending(list){if(!list||!list.length)return;let tot=0;
   list.forEach(p=>{const amt=Math.round((+p.amount||0)*100)/100;if(!(amt>0))return;tot+=amt;
     if(p.coin===wsel&&balance!==null)setBal(amt);else{wallet[p.coin]=Math.round(((wallet[p.coin]||0)+amt)*100)/100;renderBal()}
@@ -3291,10 +3297,37 @@ function applyPending(list){if(!list||!list.length)return;let tot=0;
       tipCard(p,amt)}});
   if(tot>0){TIPS.length=Math.min(TIPS.length,50);SFX.play('cash');saveAccount()}}
 function claimLocalPending(){const a=curAcct();if(!a)return;accReloadLocal();if(a.pending?.length){const p=a.pending;a.pending=[];accPersist();applyPending(p)}}
-let accSyncT=0,accLast='';function accPushNow(keep){const a=curAcct();if(!a||TAB.off||!REMOTE||!REMOTE.authed())return Promise.resolve();const f=accFields(a),sig=JSON.stringify(f);if(sig===accLast)return Promise.resolve();accLast=sig;return REMOTE.push(f,keep).catch(()=>{accLast=''})}
-function accPush(){if(!REMOTE||!REMOTE.authed()||!uname)return;if(accSyncT)return;accSyncT=setTimeout(()=>{accSyncT=0;accPushNow()},2000)}
+/* ---- Saving -------------------------------------------------------------------------------
+   Rule: a bet that has been taken can never be undone by reloading, closing or switching device.
+   1. Every money change is written to this browser in the same instant (moneySave), before anything is shown.
+   2. It then goes straight to the server, one save at a time and always the latest one.
+   3. Each copy carries a number (rev). When the page opens, the newest copy wins, never an older one.
+   4. If another device saved something we did not, this page stops instead of writing over it.
+   5. No connection, no bets. */
+let accSyncT=0,accLast='',REV=0,SNAP='';
+/* remember what this browser has sent, even if the page closes before the server answers */
+function sentMark(a,d){NET.mine.add(+d.rev);a.sent=(a.sent||[]).filter(x=>x.r!==d.rev).slice(-14).concat({r:+d.rev,w:{...d.wallet}});accPersist()}
+const NET={busy:null,again:false,failAt:0,okAt:0,checkAt:0,mine:new Set()};
+/* the copy for the server is kept small, so the browser still delivers it while the page is closing */
+function slimData(d){const o={...d,pnl:{}};for(const g in d.pnl||{})o.pnl[g]={...d.pnl[g],series:(d.pnl[g].series||[]).slice(-40)};let n=60;o.mybets=(d.mybets||[]).slice(0,n);while(n>5&&JSON.stringify(o).length>38000){n=Math.floor(n*.75);o.mybets=d.mybets.slice(0,n)}return o}
+let moneyQ=false;function moneySave(){if(moneyQ||!uname)return;moneyQ=true;queueMicrotask(()=>{moneyQ=false;saveAccount();accPushFast()})}
+let fastT=0;function accPushFast(){if(!REMOTE||!REMOTE.authed()||!uname||TAB.off||fastT)return;const w=Math.max(0,250-(Date.now()-(NET.sentAt||0)));fastT=setTimeout(()=>{fastT=0;clearTimeout(accSyncT);accSyncT=0;accPushNow()},w)}
+/* has some other device saved since our last save? then stop here */
+async function accForeign(){const a=curAcct();if(!a||TAB.off||!REMOTE||!REMOTE.authed())return false;const me=uname;NET.checkAt=Date.now();const rec=await REMOTE.me();if(uname!==me||TAB.off)return false;const sr=+(rec.data&&rec.data.rev)||0;
+  if(sr&&!NET.mine.has(sr)){accFreeze('Volta is open on another device','Your account is being used somewhere else. To keep your balance correct, you can play in one place at a time.');return true}return false}
+function accFreeze(h,p){if(TAB.off)return;TAB.off=true;if(AUTO.run)AUTO.run.stop=true;clearInterval(SB.timer);const d=document.createElement('div');d.className='taboff';d.innerHTML=`<div class="vload"><i style="animation:none"></i></div><h3>${h}</h3><p>${p}</p><button class="btn primary">Use Volta here</button>`;d.querySelector('button').onclick=()=>location.reload();document.body.append(d)}
+function accPushNow(keep){const a=curAcct();if(!a||TAB.off||!REMOTE||!REMOTE.authed()||!a.data)return Promise.resolve();
+  if(keep){const f=accFields(a),sig=JSON.stringify(f);if(sig===accLast&&!NET.busy)return Promise.resolve();sentMark(a,f.data);return REMOTE.push(f,true).then(()=>{accLast=sig}).catch(()=>{})}
+  if(NET.busy){NET.again=true;return NET.busy}
+  NET.busy=(async()=>{do{NET.again=false;const b=curAcct();if(!b||TAB.off)break;const f=accFields(b),sig=JSON.stringify(f);if(sig===accLast)break;
+      try{if(Date.now()-NET.checkAt>5000&&await accForeign())break;NET.sentAt=Date.now();sentMark(b,f.data);await REMOTE.push(f);accLast=sig;NET.failAt=0;NET.okAt=Date.now();b.sync={rev:+f.data.rev,wallet:{...f.data.wallet}};accPersist()}
+      catch(e){accLast='';if(!NET.failAt)NET.failAt=Date.now();if(e.status===401){REMOTE.drop();toast('Please log in again');setTimeout(()=>{if(uname)logOut()},50)}break}}while(NET.again)})().finally(()=>{NET.busy=null});
+  return NET.busy}
+function accPush(){if(!REMOTE||!REMOTE.authed()||!uname)return;if(accSyncT)return;accSyncT=setTimeout(()=>{accSyncT=0;accPushNow()},1200)}
+const accOffline=()=>!!(REMOTE&&REMOTE.authed()&&uname&&(NET.failAt&&Date.now()-NET.failAt>4000||navigator.onLine===false));
 addEventListener('pagehide',()=>{if(uname){saveAccount();clearTimeout(accSyncT);accSyncT=0;accPushNow(true)}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&uname){saveAccount();accPushNow(true)}});
+document.addEventListener('visibilitychange',()=>{if(!uname||TAB.off)return;if(document.hidden){saveAccount();accPushNow(true)}else accForeign().catch(()=>{})});
+setInterval(()=>{if(uname&&!document.hidden&&Date.now()-NET.checkAt>15000)accForeign().catch(()=>{})},5000);
 async function accPoll(){if(!uname||TAB.off)return;if(REMOTE&&REMOTE.authed()){try{const j=await REMOTE.inbox();applyPending(j&&j.pending);if(j&&j.forceNext&&curAcct()){curAcct().forceNext=j.forceNext;accPersist()}}catch(e){if(e.status===401)REMOTE.drop()}}else claimLocalPending()}
 setInterval(accPoll,8000);
 function accFlushOut(){if(!REMOTE||!REMOTE.authed())return;const a=curAcct();clearTimeout(accSyncT);accSyncT=0;accLast='';REMOTE.logout(a?accFields(a):null)}
@@ -3358,7 +3391,7 @@ let REMOTE=supaOn()?{
   async logout(f){const tok=ACC_TOKEN;try{if(f)await this.push(f)}catch(e){}ACC_TOKEN=tok;try{await accCall('/api/auth/logout',{})}catch(e){}this.drop()}
 }:null;
 function accResetSync(){accLast=''}
-const accFields=a=>({data:a.data,welcome:a.welcome,depBonus:a.depBonus,affClaimed:a.affClaimed,pf:a.pf,sb:a.sb,ref:a.ref});
+const accFields=a=>({data:slimData(a.data),welcome:a.welcome,depBonus:a.depBonus,affClaimed:a.affClaimed,pf:a.pf,sb:a.sb,ref:a.ref});
 /* ================= Shared accounts through Claude (no setup) =================
    When the page is opened through Claude, accounts, logins and tips are kept in this artifact's shared
    database, so they work on every device signed in to an account that can open it. Opened anywhere else
@@ -5237,7 +5270,7 @@ const PNL={};let pnlGame=null,pnlOpen=false;
 try{Object.assign(PNL,JSON.parse(localStorage.getItem('volta_pnl')||'{}'));pnlOpen=localStorage.getItem('volta_pnl_open')==='1'}catch(e){}
 const pnlOf=g=>PNL[g]||(PNL[g]={bets:0,wins:0,losses:0,wagered:0,profit:0,series:[0]});
 function pnlSave(){try{localStorage.setItem('volta_pnl',JSON.stringify(PNL));localStorage.setItem('volta_pnl_open',pnlOpen?'1':'0')}catch(e){}}
-function roundEnd(stake,payout,rake,detail){PF.live=false;FORCE_DECK.length=0;payout=cents(payout);if(AUTO.onEnd&&curGame&&AUTO.run&&AUTO.run.s===curGame)AUTO.onEnd(stake,payout);if(!(stake>0)){const qi=PF.q.findIndex(x=>x.game===curGame?.dataset.pf);if(qi>=0)PF.q.splice(qi,1)}if(!pnlGame||!(stake>0))return;if(!ADMIN.forced)accrueRake(pnlGame,rake||[[stake,HOUSE_EDGE[pnlGame]??.01]]);if(pnlGame!=='Plinko'&&pnlGame!=='Crash')setTimeout(()=>SFX.play(payout>=stake*10?'bigwin':payout>stake?'win':payout===stake?'push':payout>0?'push':'lose'),pnlGame==='Mines'&&payout===0?350:0);const tested=ADMIN.forced;recordBet(pnlGame,stake,Math.round(payout*100)/100,detail);if(tested)return;const p=pnlOf(pnlGame);const net=Math.round((payout-stake)*100)/100;
+function roundEnd(stake,payout,rake,detail){moneySave();PF.live=false;FORCE_DECK.length=0;payout=cents(payout);if(AUTO.onEnd&&curGame&&AUTO.run&&AUTO.run.s===curGame)AUTO.onEnd(stake,payout);if(!(stake>0)){const qi=PF.q.findIndex(x=>x.game===curGame?.dataset.pf);if(qi>=0)PF.q.splice(qi,1)}if(!pnlGame||!(stake>0))return;if(!ADMIN.forced)accrueRake(pnlGame,rake||[[stake,HOUSE_EDGE[pnlGame]??.01]]);if(pnlGame!=='Plinko'&&pnlGame!=='Crash')setTimeout(()=>SFX.play(payout>=stake*10?'bigwin':payout>stake?'win':payout===stake?'push':payout>0?'push':'lose'),pnlGame==='Mines'&&payout===0?350:0);const tested=ADMIN.forced;recordBet(pnlGame,stake,Math.round(payout*100)/100,detail);if(tested)return;const p=pnlOf(pnlGame);const net=Math.round((payout-stake)*100)/100;
   p.bets++;p.wagered=Math.round((p.wagered+stake)*100)/100;p.profit=Math.round((p.profit+net)*100)/100;if(net>0)p.wins++;else if(net<0)p.losses++;
   p.series.push(p.profit);if(p.series.length>300)p.series.splice(1,p.series.length-300);pnlSave();drawPnl()}
 const usd=v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -5347,10 +5380,10 @@ function loadData(src){const b=blankData(),d={...b,...(src||{})};
   Object.assign(PREFS,b.prefs,d.prefs||{});IGNORED=(d.ignored||[]).slice();Object.assign(KYC,b.kyc,d.kyc||{});TIPS=(d.tips||[]).slice();OTHER=(d.other||[]).slice();VAULT={};for(const c in d.vault||{})if(+d.vault[c]>0)VAULT[c]=+d.vault[c]}
 function snapshot(){if(balance!==null)wallet[wsel]=balance;return JSON.parse(JSON.stringify({wallet,wsel,mybets:MYBETS.slice(0,100),pnl:PNL,rb:RB,prefs:PREFS,ignored:IGNORED,kyc:KYC,tips:TIPS,other:OTHER,vault:VAULT,bj:BJ_OPEN,wag:Math.round(WAG.total*100)/100}))}
 function curAcct(){return uname?ACCOUNTS[uname.toLowerCase()]:null}
-function saveAccount(){const a=curAcct();if(!a||TAB.off)return;a.data=snapshot();accPersist();if(typeof accPush==='function')accPush()}
+function saveAccount(){const a=curAcct();if(!a||TAB.off)return;const d=snapshot(),t=JSON.stringify(d);if(t!==SNAP||!a.data||!a.data.rev){SNAP=t;REV=Math.max(Date.now(),REV+1,(+(a.data&&a.data.rev)||0)+1)}else REV=+a.data.rev;d.rev=REV;a.data=d;accPersist();if(typeof accPush==='function')accPush()}
 setInterval(saveAccount,1500);addEventListener('pagehide',saveAccount);addEventListener('beforeunload',saveAccount);
 function ensureBal(){return balance!==null}
-function signIn(acct,quiet){uname=acct.name;pfLoad(acct);setTimeout(()=>{try{depLoad()}catch(e){}},1500);setTimeout(()=>{supBadge();if(SUP.open)supRender()});loadData(acct.data);PROFILE={name:acct.name,email:acct.email,joined:acct.joined};balance=wallet[wsel];
+function signIn(acct,quiet){uname=acct.name;SNAP='';REV=+(acct.data&&acct.data.rev)||0;pfLoad(acct);setTimeout(()=>{try{depLoad()}catch(e){}},1500);setTimeout(()=>{supBadge();if(SUP.open)supRender()});loadData(acct.data);PROFILE={name:acct.name,email:acct.email,joined:acct.joined};balance=wallet[wsel];SNAP=JSON.stringify(snapshot());
   setWallet(acct.name);renderBal();renderBets();rbBadge();if(typeof drawPnl==='function')drawPnl();
   try{localStorage.setItem('volta_session',acct.name.toLowerCase())}catch(e){}if(!quiet)toast(`Signed in as ${acct.name}`);setTimeout(()=>{if(typeof accPoll==='function')accPoll()},400)}
 function welcomeBonus(acct){if(acct.welcome)return false;acct.welcome=true;wallet.USDT=Math.round((wallet.USDT+WELCOME_BONUS)*100)/100;if(wsel==='USDT')balance=wallet.USDT;
@@ -5394,7 +5427,7 @@ function openAuth(kind){
       if(balance!==null)saveAccount();closeModal();signIn(acct)}};
 }
 loadData(null);
-if(REMOTE&&REMOTE.authed())tabTake().then(()=>REMOTE.me()).then(rec=>signIn(accAdopt(rec),true)).catch(e=>{REMOTE.drop();if(/suspended/.test(e.message))toast(e.message)});
+if(REMOTE&&REMOTE.authed())tabTake().then(()=>REMOTE.me()).then(rec=>signIn(accAdopt(rec),true)).catch(e=>{if(e.status===401||/suspended/.test(e.message))REMOTE.drop();toast(/suspended/.test(e.message)?e.message:e.status===401?'Please log in again':'Could not reach the server. Refresh the page to try again')});
 else tabTake().then(()=>{accReloadLocal();const k=localStorage.getItem('volta_session');if(k&&ACCOUNTS[k]){if(banActive(ACCOUNTS[k]))localStorage.removeItem('volta_session');else signIn(ACCOUNTS[k],true)}}).catch(()=>{});
 
 gpApply();sbNavBuild();
