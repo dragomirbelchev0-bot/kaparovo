@@ -4693,10 +4693,13 @@ function megaWheel(cfg){
     const target=-idx*A,start=ang,end=start-TAU*3-(((start-target)%TAU)+TAU)%TAU,t0=performance.now(),dur=5200;SFX.play('rise');
     await new Promise(res=>{let lp=-1;(function f(now){if(!s.isConnected||ended)return res();const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,4);ang=start+(end-start)*e;const p=Math.floor(-ang/A);if(p!==lp){lp=p;SFX.play('rtick')}draw();k<1?requestAnimationFrame(f):res()})(t0)});ang=end%TAU}
   async function play(){if(phase!=='bet')return;const t=tot();if(!take(t)){sync();return}stopTimer();phase='spin';last={...bets};sync();cancelAnimationFrame(idle);say('Bets are closed. Here we go!');
-    const F=typeof takeForce==='function'?takeForce(cfg.name):null;let mult=1,seq=[];round={t,mult,seq,done:false};
-    for(let guard=0;guard<20;guard++){const idx=pickSeg(F);const v=MW_SEGS[idx];await spinTo(idx);if(!s.isConnected||ended)return;seq.push(v);
-      if(v==='2X'||v==='7X'){mult=Math.min(500,mult*(v==='2X'?2:7));round.mult=mult;SFX.play('bigwin');const m=B('mwMult');m.textContent=`${mult}× MULTIPLIER`;m.hidden=false;say(`${v} multiplier! Spinning again.`);await sleep(1600);if(!s.isConnected||ended)return;continue}
-      if(F==='win'&&guard===0&&!last[v]){}break}
+    const F=typeof takeForce==='function'?takeForce(cfg.name):null;let mult=1,seq=[];
+    // the whole round, respins included, is decided here, the moment the bet is taken
+    const plan=[];let pm=1,pv;for(;;){const q=pickSeg(F);plan.push(q);pv=MW_SEGS[q];if(pv==='2X'||pv==='7X'){pm=Math.min(500,pm*(pv==='2X'?2:7));continue}break}
+    round={t,seq,done:false,v:pv,mult:pm};
+    for(const idx of plan){const v=MW_SEGS[idx];await spinTo(idx);if(!s.isConnected||ended)return;seq.push(v);
+      if(v==='2X'||v==='7X'){mult=Math.min(500,mult*(v==='2X'?2:7));SFX.play('bigwin');const m=B('mwMult');m.textContent=`${mult}× MULTIPLIER`;m.hidden=false;say(`${v} multiplier! Spinning again.`);await sleep(1600);if(!s.isConnected||ended)return;continue}
+      break}
     finish(seq[seq.length-1],mult)}
   function finish(v,mult){const t=Object.values(last).reduce((a,x)=>a+x,0);const stake=last[v]||0,pay=stake?stake*(v*mult+1):0;round.done=true;
     roundEnd(t,pay,Object.entries(last).map(([k,a])=>[a,Math.max(0,MW_EDGE(+k))]),{wheel:true,v,mult,bets:{...last}});if(pay)setBal(pay);
@@ -4708,7 +4711,7 @@ function megaWheel(cfg){
     const h=B('mwHist');h.querySelector('.vtnone')?.remove();h.insertAdjacentHTML('afterbegin',`<span style="background:${MW_COL[v]};color:${v===1?'#3a2a00':'#fff'}">${v}${mult>1?`<sup>×${mult}</sup>`:''}</span>`);while(h.children.length>12)h.lastChild.remove();liveResult(cfg.id,v);
     phase='done';idleSpin();setTimeout(()=>{if(!s.isConnected||ended)return;bn.hidden=true;bets={};undo=[];s.querySelectorAll('.mw-spot').forEach(x=>x.classList.remove('won','lost'));betPhase()},3800)}
   s._close=()=>{ended=true;stopTimer();cancelAnimationFrame(idle);ro.disconnect();try{speechSynthesis.cancel()}catch(e){}
-    if(round&&!round.done&&last){let v,mult=round.mult;for(;;){v=MW_SEGS[Math.floor(rand()*N)];if(v==='2X'||v==='7X'){mult=Math.min(500,mult*(v==='2X'?2:7));continue}break}
+    if(round&&!round.done&&last){const {v,mult}=round;
       const t=round.t,stake=last[v]||0,pay=stake?stake*(v*mult+1):0;round.done=true;roundEnd(t,pay,Object.entries(last).map(([k,a])=>[a,Math.max(0,MW_EDGE(+k))]),{wheel:true,v,mult,bets:{...last}});if(pay)setBal(pay)}};
   draw();sync();setTimeout(()=>{if(s.isConnected)betPhase()},350);
 }
