@@ -5192,14 +5192,14 @@ function openAffiliate(){
    Real fixtures, scores and market prices come from ESPN's public scoreboards, straight to the player's browser.
    New games show up by themselves, prices refresh, and finished games settle open bets. Nothing here is made up.
    PRODUCTION: this feed has no contract behind it. Before real money, use a licensed odds feed and settle bets on your server. */
-const SBFEED={base:'https://site.api.espn.com/apis/site/v2/sports/',days:7,all:300000,live:25000,stale:150000};
+const SBFEED={base:'https://site.api.espn.com/apis/site/v2/sports/',days:8,all:480000,live:25000,stale:150000};
 // [path, sport, country, league, options]
 const SB_LG=[
  ['soccer/eng.1','soccer','England','Premier League'],['soccer/uefa.champions','soccer','Europe','Champions League'],['soccer/esp.1','soccer','Spain','La Liga'],['soccer/ita.1','soccer','Italy','Serie A'],['soccer/ger.1','soccer','Germany','Bundesliga'],['soccer/fra.1','soccer','France','Ligue 1'],
- ['basketball/nba','basketball','USA','NBA',{q:12,n:4,mu:228}],['football/nfl','football','USA','NFL',{q:15,n:4}],['hockey/nhl','hockey','USA','NHL',{q:20,n:3}],['tennis/atp','tennis','World','ATP'],['tennis/wta','tennis','World','WTA'],['mma/ufc','mma','World','UFC'],
+ ['basketball/nba','basketball','USA','NBA',{by:4,q:12,n:4,mu:228}],['football/nfl','football','USA','NFL',{q:15,n:4}],['hockey/nhl','hockey','USA','NHL',{by:4,q:20,n:3}],['tennis/atp','tennis','World','ATP',{by:2}],['tennis/wta','tennis','World','WTA',{by:2}],['mma/ufc','mma','World','UFC'],
  ['soccer/uefa.europa','soccer','Europe','Europa League'],['soccer/uefa.europa.conf','soccer','Europe','Conference League'],['soccer/eng.2','soccer','England','Championship'],['soccer/eng.fa','soccer','England','FA Cup'],['soccer/eng.league_cup','soccer','England','EFL Cup'],['soccer/eng.3','soccer','England','League One'],['soccer/esp.copa_del_rey','soccer','Spain','Copa del Rey'],['soccer/esp.2','soccer','Spain','La Liga 2'],['soccer/ita.coppa_italia','soccer','Italy','Coppa Italia'],['soccer/ger.dfb_pokal','soccer','Germany','DFB-Pokal'],
  ['soccer/por.1','soccer','Portugal','Primeira Liga'],['soccer/ned.1','soccer','Netherlands','Eredivisie'],['soccer/bel.1','soccer','Belgium','Pro League'],['soccer/tur.1','soccer','Türkiye','Süper Lig'],['soccer/gre.1','soccer','Greece','Super League'],['soccer/sco.1','soccer','Scotland','Premiership'],['soccer/ksa.1','soccer','Saudi Arabia','Pro League'],['soccer/usa.1','soccer','USA','MLS'],['soccer/mex.1','soccer','Mexico','Liga MX'],['soccer/bra.1','soccer','Brazil','Série A'],['soccer/arg.1','soccer','Argentina','Liga Profesional'],['soccer/aus.1','soccer','Australia','A-League'],['soccer/caf.nations','soccer','Africa','Cup of Nations'],['soccer/uefa.nations','soccer','Europe','Nations League'],['soccer/fifa.friendly','soccer','World','International Friendly'],
- ['basketball/mens-college-basketball','basketball','USA','NCAA',{q:20,n:2,mu:148}],['basketball/wnba','basketball','USA','WNBA',{q:10,n:4,mu:165}],['football/college-football','football','USA','NCAA Football',{q:15,n:4}],['baseball/mlb','baseball','USA','MLB'],
+ ['basketball/mens-college-basketball','basketball','USA','NCAA',{by:4,q:20,n:2,mu:148}],['basketball/wnba','basketball','USA','WNBA',{by:4,q:10,n:4,mu:165}],['football/college-football','football','USA','NCAA Football',{q:15,n:4}],['baseball/mlb','baseball','USA','MLB',{by:4}],
  ['rugby/267979','rugby','England','Premiership Rugby'],['rugby/270559','rugby','France','Top 14'],['rugby/270557','rugby','Europe','United Rugby Championship'],['rugby/271937','rugby','Europe','Champions Cup'],['rugby/180659','rugby','Europe','Six Nations'],['australian-football/afl','afl','Australia','AFL']
 ].map(([path,sport,country,league,o])=>({path,sport,country,league,...(o||{})}));
 const SB_LGM=Object.fromEntries(SB_LG.map(l=>[l.path,l]));
@@ -5225,7 +5225,7 @@ const SB_SPORTS=[
   {k:'afl',n:'Aussie Rules',type:'points',mu:165,inc:[6,6,6,1]}];
 const SBS=Object.fromEntries(SB_SPORTS.map(s=>[s.k,s]));
 const SB_MARGIN=.055,SB_LIVE_MARGIN=.09,SB_SOFT_MAX=500;
-let SB={matches:[],by:{},timer:null,slip:[],mode:'single',stake:{},multiStake:10,quick:false,quickStake:5,tab:'popular',sport:null,view:null,at:{},busy:0,loaded:0,ok:0,feedErr:''};
+let SB={matches:[],by:{},timer:null,slip:[],mode:'single',stake:{},multiStake:10,quick:false,quickStake:5,tab:'popular',sport:null,view:null,at:{},bad:{},busy:0,loaded:0,ok:0,feedErr:''};
 const sbHash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
 const SB_COL={};
 function sbCrest(name,sz=28){const h=sbHash(name),q=SB_COL[name]||[],c1=q[0]||`hsl(${h%360} 70% 52%)`,c2=q[1]||`hsl(${(h>>4)%360} 55% 28%)`,ini=name.replace(/^(FC|AFC|CD|UD|CF|SV|TSV|VfB|VfL|SC|Real|AS|SS|RC|1\.)\s+/,'').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase().replace(/[^\p{L}\p{N}]/gu,''),sh=h%3;
@@ -5249,13 +5249,13 @@ function sbQuote(P,mg){const o={};for(const k in P){const f=1/(P[k]*(1+mg));o[k]
 const sbTxt=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])).slice(0,60);
 const sbHex=c=>/^[0-9a-f]{6}$/i.test(c||'')?'#'+c:null;
 function sbRec(c){const r=(c.records||[]).find(x=>/total|overall|ytd/i.test((x.type||'')+(x.name||'')))||(c.records||[])[0],q=/^(\d+)-(\d+)(?:-(\d+))?/.exec(r?.summary||'');if(!q)return null;const w=+q[1],l=+q[2],d=+(q[3]||0),n=w+l+d;return n<3?null:(w+d*.5+2.5)/(n+5)}
-function sbParse(L,j){const out=[],now=Date.now();
-  const add=(e,c)=>{const cs=c.competitors||[];if(cs.length!==2)return;const A=cs.find(x=>x.homeAway==='home')||cs[0],B=cs.find(x=>x!==A),nm=x=>sbTxt(x.team?.displayName||x.athlete?.displayName||x.roster?.displayName||''),home=nm(A),away=nm(B);if(!home||!away||/^tbd/i.test(home)||/^tbd/i.test(away))return;
+function sbParse(L,j,all){const out=[],now=Date.now();
+  const add=(e,c)=>{const cs=c.competitors||[];if(cs.length!==2)return;const A=cs.find(x=>x.homeAway==='home')||cs[0],B=cs.find(x=>x!==A),nm=x=>sbTxt(x.team?.displayName||x.athlete?.displayName||x.roster?.displayName||''),home=nm(A),away=nm(B);{const t=Date.parse(c.date||c.startDate||e.date)||now;if(!all&&(t>now+SBFEED.days*864e5||t<now-2*864e5))return}if(!home||!away||/^tbd/i.test(home)||/^tbd/i.test(away))return;
     [[A,home],[B,away]].forEach(([x,n])=>{const a=sbHex(x.team?.color),b=sbHex(x.team?.alternateColor);if(a)SB_COL[n]=[a,b||'#1b2433']});
     const st=c.status||e.status||{},ty=st.type||{},S=SBS[L.sport],name=ty.name||'',old=(SB.by[L.path]||[]).find(x=>x.id==='e'+c.id),m={id:'e'+c.id,src:'feed',lk:L.path,sport:L.sport,country:L.country,league:L.sport==='tennis'?sbTxt(e.name||L.league):L.league,home,away,start:Date.parse(c.date||c.startDate||e.date)||now,score:[+A.score||0,+B.score||0],t:0,seen:now,mu:L.mu,three:!!S.three,str:.5,odds:{},mv:{}};
     if(L.sport==='tennis')m.score=[A,B].map(x=>(x.linescores||[]).filter(z=>z.winner).length);
     m.status=/POSTPONED|CANCEL|ABANDON|FORFEIT|WALKOVER|SUSPENDED/.test(name)&&ty.state!=='in'?'void':ty.state==='post'?(ty.completed===false?'void':'ft'):ty.state==='in'?'live':'pre';if(m.status==='pre'&&m.start<now-6*36e5)return;
-    if(m.status==='ft'){m.ended=old?.ended||now;m.win=A.winner?'1':B.winner?'2':null;
+    if(m.status==='ft'){m.ended=old?old.ended||now:1;m.win=A.winner?'1':B.winner?'2':null;
       // soccer and rugby bets are on normal time: after extra time use the first two halves when the feed has them
       if(m.three&&/AET|PEN|OVERTIME|EXTRA/.test(name)){const h=x=>(x.linescores||[]).slice(0,2).map(z=>+(z.value??z.displayValue)||0);if((A.linescores||[]).length>=2){m.reg=[h(A).reduce((a,b)=>a+b,0),h(B).reduce((a,b)=>a+b,0)]}else m.reg='void'}}
     m.det=sbTxt(ty.shortDetail||ty.detail||'');const clk=String(st.displayClock||''),per=+st.period||1;
@@ -5280,15 +5280,21 @@ function sbSetOdds(m){m.odds={};if(!m.base||m.status==='ft'||m.status==='void')r
   if(m.status==='pre'){if(Date.now()>=m.start)return;m.odds={...m.base};if(m.ou){m.odds.O=m.ou[0];m.odds.U=m.ou[1]}return}
   // in play: only for sports where score and clock are enough to price the game, and never in the closing minutes
   const S=SBS[m.sport];if((S.type!=='goals'&&S.type!=='points')||m.t>=.93||Date.now()-m.seen>SBFEED.stale)return;const P=sbProbs(m);if(Math.max(...Object.values(P))>.965)return;m.odds=sbQuote(P,SB_LIVE_MARGIN)}
-const sbDay=t=>new Date(t).toISOString().slice(0,10).replace(/-/g,'');
-async function sbPull(path,from,to){const L=SB_LGM[path];if(!L)return;SB.at[path]=Date.now();
-  const r=await fetch(`${SBFEED.base}${path}/scoreboard?dates=${sbDay(from)}-${sbDay(to)}&limit=250`,{cache:'no-store'});if(!r.ok)throw Object.assign(new Error('feed '+r.status),{status:r.status});
-  const got=sbParse(L,await r.json()),ids=new Set(got.map(m=>m.id)),keep=(SB.by[path]||[]).filter(m=>!ids.has(m.id)&&(m.start<from-864e5||m.start>to+864e5));SB.by[path]=got.concat(keep);SB.ok=Date.now();SB.feedErr=''}
+// the feed answers for one day (YYYYMMDD) or one month (YYYYMM) at a time, counted in US Eastern days
+const sbDay=t=>new Date(t-5*36e5).toISOString().slice(0,10).replace(/-/g,'');
+function sbSpan(k){const y=+k.slice(0,4),m=+k.slice(4,6)-1,d=+k.slice(6)||1;return[Date.UTC(y,m,d,5),k.length>6?Date.UTC(y,m,d+1,5):Date.UTC(y,m+1,1,5)]}
+async function sbPull(path,key,all){const L=SB_LGM[path];if(!L)return;SB.at[path+key]=Date.now();
+  const r=await fetch(`${SBFEED.base}${path}/scoreboard?dates=${key}`,{cache:'no-store'});if(!r.ok){SB.bad[path+key]=(SB.bad[path+key]||0)+1;throw Object.assign(new Error('feed '+r.status),{status:r.status})}
+  const got=sbParse(L,await r.json(),all),ids=new Set(got.map(m=>m.id)),[a,z]=sbSpan(key);SB.by[path]=got.concat((SB.by[path]||[]).filter(m=>!ids.has(m.id)&&(m.start<a||m.start>=z||m.status==='live')));SB.ok=Date.now();SB.feedErr=''}
+// what to ask for in a league: busy leagues day by day, the rest by month (day by day if a month is refused)
+function sbKeys(L,now){const days=n=>Array.from({length:n+1},(_,i)=>sbDay(now+(i-(n>4?0:1))*864e5));if(L.by)return days(L.by);const ms=[...new Set([sbDay(now-864e5),sbDay(now+SBFEED.days*864e5)].map(k=>k.slice(0,6)))];return ms.some(k=>SB.bad[L.path+k]>1)?days(SBFEED.days):ms}
 const sbOpenLegs=()=>(curAcct()?.sb||[]).filter(b=>b.status==='open').flatMap(b=>b.legs.filter(l=>!l.res&&l.lk));
 // what needs asking for now: live leagues often, everything else now and then, old open bets by their own date
 async function sbSync(){if(SB.busy||document.hidden&&SB.ok)return;const now=Date.now(),q=[],view=!!(SB.view&&SB.view.isConnected),legs=sbOpenLegs(),lk=new Set(legs.map(l=>l.lk));
-  SB_LG.forEach((L,i)=>{const ms=SB.by[L.path]||[],hot=ms.some(m=>m.status==='live'||(m.status==='pre'&&m.start<now+3e5)),age=now-(SB.at[L.path]||0),need=view||lk.has(L.path);if(need&&(age>SBFEED.all||(hot&&age>SBFEED.live)))q.push([SB.at[L.path]?1:0,i,()=>sbPull(L.path,now-864e5,now+SBFEED.days*864e5)])});
-  legs.filter(l=>l.start<now-864e5).forEach(l=>{const k=l.lk+sbDay(l.start);if(now-(SB.at[k]||0)>SBFEED.all){SB.at[k]=now;q.push([0,99,()=>{const a=SB.at[l.lk];return sbPull(l.lk,l.start-864e5,l.start+864e5).finally(()=>{SB.at[l.lk]=a})}])}});
+  SB_LG.forEach((L,i)=>{if(!view&&!lk.has(L.path))return;const ms=SB.by[L.path]||[],hot=new Set(ms.filter(m=>m.status==='live'||(m.status==='pre'&&m.start<now+3e5)).map(m=>sbDay(m.start)));
+    sbKeys(L,now).forEach((k,n)=>{if(now-(SB.at[L.path+k]||0)>SBFEED.all)q.push([SB.at[L.path+k]?2:L.by&&n>1?1:0,i,()=>sbPull(L.path,k)])});
+    hot.forEach(k=>{if(now-(SB.at[L.path+k]||0)>SBFEED.live)q.push([0,i,()=>sbPull(L.path,k)])})});
+  legs.filter(l=>l.start<now-864e5).forEach(l=>{const k=sbDay(l.start);if(now-(SB.at[l.lk+k]||0)>SBFEED.all){SB.at[l.lk+k]=now;q.push([0,99,()=>sbPull(l.lk,k,true)])}});
   if(!q.length)return;q.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);SB.busy=1;let bad=0,good=0,n=0,last=0;
   const paint=f=>{const t=Date.now();if(!f&&t-last<700)return;last=t;SB.matches=Object.values(SB.by).flat();sbSettle();if(SB.view?.isConnected){const s=sbShape();if(s!==SB.shape){SB.shape=s;sbRenderMain()}else sbRefresh()}};
   await Promise.all(Array.from({length:5},async()=>{while(n<q.length){const j=q[n++];try{await j[2]();good++}catch(e){if(e.status!==400&&e.status!==404)bad++}paint()}}));
