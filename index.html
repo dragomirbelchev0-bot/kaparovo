@@ -5293,21 +5293,28 @@ function sbSetOdds(m){m.odds={};if((!m.base&&!m.ou&&!m.hc)||m.status==='ft'||m.s
 const sbDay=t=>new Date(t-5*36e5).toISOString().slice(0,10).replace(/-/g,'');
 function sbSpan(k){const y=+k.slice(0,4),m=+k.slice(4,6)-1,d=+k.slice(6)||1;return[Date.UTC(y,m,d,5),k.length>6?Date.UTC(y,m,d+1,5):Date.UTC(y,m+1,1,5)]}
 async function sbPull(path,key,all){const L=SB_LGM[path];if(!L)return;SB.at[path+key]=Date.now();
-  const r=await fetch(`${SBFEED.base}${path}/scoreboard?dates=${key}`,{cache:'no-store'});if(!r.ok){SB.bad[path+key]=(SB.bad[path+key]||0)+1;if(L.lo&&(r.status===400||r.status===404))SB.dead[path]=1;throw Object.assign(new Error('feed '+r.status),{status:r.status})}
+  let r;try{r=await fetch(`${SBFEED.base}${path}/scoreboard?dates=${key}`,{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(15000):undefined})}catch(e){delete SB.at[path+key];throw e}if(!r.ok){if(r.status!==400&&r.status!==404)delete SB.at[path+key];SB.bad[path+key]=(SB.bad[path+key]||0)+1;if(L.lo&&(r.status===400||r.status===404))SB.dead[path]=1;throw Object.assign(new Error('feed '+r.status),{status:r.status})}
   const got=sbParse(L,await r.json(),all),ids=new Set(got.map(m=>m.id)),[a,z]=sbSpan(key);SB.by[path]=got.concat((SB.by[path]||[]).filter(m=>!ids.has(m.id)&&(m.start<a||m.start>=z||m.status==='live')));SB.ok=Date.now();SB.feedErr=''}
 // what to ask for in a league: busy leagues day by day, the rest by month (day by day if a month is refused)
-function sbKeys(L,now){const days=n=>Array.from({length:n+1},(_,i)=>sbDay(now+(i-(n>4?0:1))*864e5));if(L.by)return days(L.by);const ms=[...new Set([sbDay(now-864e5),sbDay(now+SBFEED.days*864e5)].map(k=>k.slice(0,6)))];return ms.some(k=>SB.bad[L.path+k]>1)?days(SBFEED.days):ms}
+function sbKeys(L,now){const et=new Date(now-5*36e5).getUTCHours(),days=n=>Array.from({length:n+(et<5?2:1)},(_,i)=>sbDay(now+(i-(et<5?1:0))*864e5));if(L.by)return days(L.by-1);const ms=[...new Set([sbDay(now-5*36e5),sbDay(now+SBFEED.days*864e5)].map(k=>k.slice(0,6)))];return ms.some(k=>SB.bad[L.path+k]>1)?days(SBFEED.days):ms}
+/* what was loaded is kept in this browser, so a reload does not ask for everything again */
+function sbStore(){try{const now=Date.now(),by={};for(const k in SB.by){const a=SB.by[k].filter(m=>m.start>now-864e5);if(a.length)by[k]=a}localStorage.setItem('volta_sb_v2',JSON.stringify({t:now,at:SB.at,dead:SB.dead,by,col:SB_COL}))}catch(e){try{localStorage.removeItem('volta_sb_v2')}catch(x){}}}
+(function(){try{const c=JSON.parse(localStorage.getItem('volta_sb_v2')||'null');if(!c||Date.now()-c.t>36e5)return;SB.at=c.at||{};SB.dead=c.dead||{};Object.assign(SB_COL,c.col||{});
+  // prices older than 15 minutes are not offered, the games stay visible until fresh prices arrive
+  for(const k in c.by){SB.by[k]=c.by[k];SB.by[k].forEach(m=>{m.mv={};if(Date.now()-m.seen>9e5||m.status==='live')m.odds={}})}SB.matches=Object.values(SB.by).flat();if(SB.matches.length)SB.loaded=1}catch(e){}})();
 const sbOpenLegs=()=>(curAcct()?.sb||[]).filter(b=>b.status==='open').flatMap(b=>b.legs.filter(l=>!l.res&&l.lk));
 // what needs asking for now: live leagues often, everything else now and then, old open bets by their own date
-async function sbSync(){if(SB.busy||document.hidden&&SB.ok)return;const now=Date.now(),q=[],view=!!(SB.view&&SB.view.isConnected),legs=sbOpenLegs(),lk=new Set(legs.map(l=>l.lk));
-  SB_LG.forEach((L,i)=>{if(SB.dead[L.path]||!view&&!lk.has(L.path))return;const ms=SB.by[L.path]||[],hot=new Set(ms.filter(m=>m.status==='live'||(m.status==='pre'&&m.start<now+3e5)).map(m=>sbDay(m.start)));
+async function sbSync(){const now=Date.now();if(SB.busy||now<(SB.wait||0)||document.hidden&&SB.ok)return;const more=SB.tab==='upcoming'||!!SB.q,q=[],view=!!(SB.view&&SB.view.isConnected),legs=sbOpenLegs(),lk=new Set(legs.map(l=>l.lk));
+  SB_LG.forEach((L,i)=>{if(SB.dead[L.path]||!view&&!lk.has(L.path)||L.lo&&!lk.has(L.path)&&!more&&SB.sport!==L.sport)return;const ms=SB.by[L.path]||[],hot=new Set(ms.filter(m=>m.status==='live'||(m.status==='pre'&&m.start<now+3e5)).map(m=>sbDay(m.start)));
     sbKeys(L,now).forEach((k,n)=>{if(now-(SB.at[L.path+k]||0)>(L.lo?(ms.length?SBFEED.all*2.5:SBFEED.all*8):SBFEED.all))q.push([SB.at[L.path+k]?2:L.lo?1.5:L.by&&n>1?1:0,i,()=>sbPull(L.path,k)])});
     hot.forEach(k=>{if(now-(SB.at[L.path+k]||0)>SBFEED.live)q.push([0,i,()=>sbPull(L.path,k)])})});
   legs.filter(l=>l.start<now-864e5).forEach(l=>{const k=sbDay(l.start);if(now-(SB.at[l.lk+k]||0)>SBFEED.all){SB.at[l.lk+k]=now;q.push([0,99,()=>sbPull(l.lk,k,true)])}});
-  if(!q.length)return;q.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);SB.busy=1;let bad=0,good=0,n=0,last=0;
+  if(!q.length)return;q.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);SB.busy=1;let bad=0,good=0,n=0,last=0,row=0;
   const paint=f=>{const t=Date.now();if(!f&&t-last<700)return;last=t;SB.matches=Object.values(SB.by).flat();sbSettle();if(SB.view?.isConnected){const s=sbShape();if(s!==SB.shape){SB.shape=s;sbRenderMain()}else sbRefresh()}};
-  await Promise.all(Array.from({length:5},async()=>{while(n<q.length){const j=q[n++];try{await j[2]();good++}catch(e){if(e.status!==400&&e.status!==404)bad++}paint()}}));
-  SB.busy=0;SB.loaded=1;if(!good&&bad)SB.feedErr='The match feed is not answering right now';SB.shape='';paint(true)}
+  await Promise.all(Array.from({length:3},async()=>{while(n<q.length&&row<5){const j=q[n++];try{await j[2]();good++;row=0}catch(e){if(e.status!==400&&e.status!==404){bad++;row++}else row=0}paint()}}));
+  // refused several times in a row: stop and wait longer each time instead of asking again and again
+  if(row>=5){SB.fails=(SB.fails||0)+1;SB.wait=Date.now()+Math.min(9e5,45000*2**(SB.fails-1));}else{SB.fails=0;SB.wait=0}
+  SB.busy=0;SB.loaded=1;if(good)sbStore();if(!good&&bad)SB.feedErr='The match feed is not answering right now';SB.shape='';paint(true)}
 const sbShape=()=>SB.matches.map(m=>m.id+m.status+(sbHas(m)?1:0)).join();
 function sbTick(){const now=Date.now();let ch=false;SB.matches.forEach(m=>{if((m.status==='pre'&&now>=m.start&&sbHas(m))||(m.status==='live'&&sbHas(m)&&now-m.seen>SBFEED.stale)){m.odds={};ch=true}});if(ch&&SB.view?.isConnected)sbRefresh();sbSync()}
 /* ---------- bets ---------- */
@@ -5376,12 +5383,12 @@ function sbRenderMain(){const v=SB.view;if(!v||!v.isConnected)return;sbNavSync()
   if(SB.tab==='mybets'){main.innerHTML=sbMyBets();return}
   const list=sbList(),feat=SB.tab==='popular'&&!SB.sport&&!SB.q?SB.matches.filter(m=>m.status==='live'||m.status==='pre').sort((a,b)=>(a.status==='live'?0:1)-(b.status==='live'?0:1)||(b.sport==='soccer')-(a.sport==='soccer')||a.start-b.start).filter(m=>sbHas(m)&&!m.soft).slice(0,4):[];
   main.innerHTML=`${SB.tab==='popular'&&!SB.sport&&!SB.q?sbHeroHTML():''}${SB.q?`<div class="sb-qres">${list.length} result${list.length===1?'':'s'} for “${SB.q.replace(/[<>&"]/g,'')}”<button data-clrq>Clear</button></div>`:''}
-    ${SB.feedErr?`<div class="sb-note">${SB.feedErr}. Showing the last data we received.</div>`:''}
+    ${SB.feedErr&&SB.matches.length?`<div class="sb-note">Live updates are paused for a moment. Prices return when the match feed answers again.</div>`:''}
     ${feat.length?`<div class="sb-feats">${feat.map(sbFeatured).join('')}</div>`:''}
     <div class="sb-chips"><button data-chip="" class="${!SB.sport?'on':''}">All sports</button>${SB_SPORTS.filter(S=>counts[S.k]).map(S=>`<button data-chip="${S.k}" class="${SB.sport===S.k?'on':''}">${sbIc(S.k,'sm')}${S.n}<em>${counts[S.k]}</em></button>`).join('')}</div>
-    ${!SB.loaded&&!list.length?`<div class="sb-grid">${'<div class="sb-skel"></div>'.repeat(8)}</div>`:list.length?`<div class="sb-grid">${list.slice(0,SB.more||48).map(sbCard).join('')}</div>${list.length>(SB.more||48)?`<button class="btn sb-more" data-more>Show more games (${list.length-(SB.more||48)})</button>`:''}`:`<div class="sb-empty">${SB.q?'No games match your search.':SB.tab==='live'?'No live games right now. Check Upcoming for the next kick-offs.':SB.feedErr?'The match feed is not answering right now. We keep trying, please check back in a minute.':'No games here right now. New games are added automatically.'}</div>`}
+    ${!SB.loaded&&!list.length?`<div class="sb-grid">${'<div class="sb-skel"></div>'.repeat(8)}</div>`:list.length?`<div class="sb-grid">${list.slice(0,SB.more||48).map(sbCard).join('')}</div>${list.length>(SB.more||48)?`<button class="btn sb-more" data-more>Show more games (${list.length-(SB.more||48)})</button>`:''}`:`<div class="sb-empty">${SB.q?'No games match your search.':SB.tab==='live'?'No live games right now. Check Upcoming for the next kick-offs.':SB.feedErr?'The match feed is not answering right now. It tries again by itself in a few minutes.':'No games here right now. New games are added automatically.'}</div>`}
     ${SB.ok?`<p class="sb-demo">Fixtures and scores update automatically. Prices can change or pause at any time, and bets settle by themselves when the game ends. Soccer and rugby bets count normal time only, without extra time.</p>`:''}`;
-  if(SB.tab==='popular'&&!SB.sport&&!SB.q){clearInterval(sbHeroT);sbHeroT=setInterval(()=>{if(!main.isConnected)return clearInterval(sbHeroT);sbHeroGo(1)},6000)}}
+  if(SB.tab==='popular'&&!SB.sport&&!SB.q){clearInterval(sbHeroT);sbHeroT=setInterval(()=>{if(!main.isConnected)return clearInterval(sbHeroT);sbHeroGo(1)},6000)};setTimeout(sbSync,60)}
 function sbHeroGo(d){sbHeroI=(sbHeroI+d+SB_HERO.length)%SB_HERO.length;SB.view?.querySelectorAll('.sb-slide').forEach((x,i)=>x.classList.toggle('on',i===sbHeroI));SB.view?.querySelectorAll('.sb-dots i').forEach((x,i)=>x.classList.toggle('on',i===sbHeroI))}
 function sbRefresh(){const v=SB.view;if(!v)return;
   v.querySelectorAll('.sb-odd[data-mid]').forEach(b=>{const m=sbM(b.dataset.mid);if(!m)return;const k=b.dataset.pick,o=m.odds?.[k],el=b.querySelector('b'),txt=o?oddsText(o):'–';
