@@ -5227,8 +5227,9 @@ const SB_SPORTS=[
   {k:'rugby',n:'Rugby Union',three:true,type:'points',mu:46,inc:[7,5,3,3,7]},
   {k:'afl',n:'Aussie Rules',type:'points',mu:165,inc:[6,6,6,1]}];
 const SBS=Object.fromEntries(SB_SPORTS.map(s=>[s.k,s]));
-const SB_MARGIN=.055,SB_LIVE_MARGIN=.09,SB_SOFT_MAX=500;
+const SB_MARGIN=.055,SB_LIVE_MARGIN=.09,SB_SOFT_MAX=100;
 let SB={matches:[],by:{},timer:null,slip:[],mode:'single',stake:{},multiStake:10,quick:false,quickStake:5,tab:'popular',sport:null,view:null,at:{},bad:{},dead:{},busy:0,loaded:0,ok:0,feedErr:''};
+const sbHas=m=>Object.values(m.odds||{}).some(Boolean);
 const sbHash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
 const SB_COL={};
 function sbCrest(name,sz=28){const h=sbHash(name),q=SB_COL[name]||[],c1=q[0]||`hsl(${h%360} 70% 52%)`,c2=q[1]||`hsl(${(h>>4)%360} 55% 28%)`,ini=name.replace(/^(FC|AFC|CD|UD|CF|SV|TSV|VfB|VfL|SC|Real|AS|SS|RC|1\.)\s+/,'').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase().replace(/[^\p{L}\p{N}]/gu,''),sh=h%3;
@@ -5270,10 +5271,13 @@ function sbParse(L,j,all){const out=[],now=Date.now();
     if(o){const v={'1':ml('home')??o.homeTeamOdds?.moneyLine,'2':ml('away')??o.awayTeamOdds?.moneyLine};if(m.three)v.X=ml('draw')??o.drawOdds?.moneyLine;for(const k in v){const d=sbDec(v[k]);if(d>1.005)pr[k]=d}
       const tl=+(o.overUnder??String(o.total?.over?.close?.line||'').replace(/[^\d.]/g,''))||0,ov=sbDec(o.total?.over?.close?.odds),un=sbDec(o.total?.under?.close?.odds);if(tl){m.tot=tl;if(ov>1&&un>1){m.line=tl;m.ou=[ov,un]}}
       // handicap: only whole and half lines, so a bet is won, lost or returned, never split
-      const ps=o.pointSpread,hx=ps?.home?.close,ax=ps?.away?.close,hl=parseFloat(hx?.line),al=parseFloat(ax?.line),h1=sbDec(hx?.odds),h2=sbDec(ax?.odds);if(hl&&hl===-al&&hl*2===Math.round(hl*2)&&h1>1&&h2>1){m.hl=hl;m.hc=[h1,h2]}}
+      const ps=o.pointSpread,hx=ps?.home?.close,ax=ps?.away?.close,hl=parseFloat(hx?.line),al=parseFloat(ax?.line),h1=sbDec(hx?.odds),h2=sbDec(ax?.odds);if(hl)m.sp=hl;if(hl&&hl===-al&&hl*2===Math.round(hl*2)&&h1>1&&h2>1){m.hl=hl;m.hc=[h1,h2]}}
     const full=pr['1']&&pr['2']&&(!m.three||pr.X);
     if(old?.base&&m.status!=='pre'){m.base=old.base;m.soft=old.soft;if(old.tot&&!m.tot)m.tot=old.tot}
     else if(full){m.base=pr}
+    else if(m.sp!=null||m.tot){ // the market prices this game but not the winner: use the market's own handicap, never season records
+      const sd={basketball:11.5,football:13.5}[L.sport];if(sd&&m.sp!=null){const z=-m.sp/sd,q=1/(1+Math.exp(-1.7*z));m.soft=true;if(q>.04&&q<.96)m.base=sbQuote({'1':q,'2':1-q},.08)}}
+    else if(/NCAA/.test(L.league)){} // college records say little about strength, so no price without a market
     else{let p=null;if(L.sport==='tennis'){const r=[A,B].map(x=>+x.curatedRank?.current||0);if(r[0]>0&&r[1]>0&&r[0]<900&&r[1]<900)p=1/(1+Math.pow(r[0]/r[1],.5))}
       else if(L.sport!=='mma'){const a=sbRec(A),b=sbRec(B);if(a!=null&&b!=null){const q=a*(1-b)*1.28;p=q/(q+b*(1-a))}}
       if(p!=null){m.soft=true;p=Math.min(.93,Math.max(.07,p));if(m.three){m.str=sbFitStr(m,p,1-p);const P=sbProbs({...m,status:'pre',score:[0,0]});m.base=sbQuote(P,.09)}else m.base=sbQuote({'1':p,'2':1-p},.09)}}
@@ -5281,10 +5285,10 @@ function sbParse(L,j,all){const out=[],now=Date.now();
     sbSetOdds(m);if(old)for(const k in m.odds)m.mv[k]=old.odds[k]&&m.odds[k]!==old.odds[k]?(m.odds[k]>old.odds[k]?1:-1):0;
     out.push(m)};
   (j.events||[]).forEach(e=>{try{const g=e.groupings;if(g)g.forEach(x=>{if(/singles/i.test(x.grouping?.slug||x.grouping?.displayName||''))(x.competitions||[]).forEach(c=>add(e,c))});else(e.competitions||[]).forEach(c=>add(e,c))}catch(x){console.warn('feed',x)}});return out}
-function sbSetOdds(m){m.odds={};if(!m.base||m.status==='ft'||m.status==='void')return;
-  if(m.status==='pre'){if(Date.now()>=m.start)return;m.odds={...m.base};if(m.ou){m.odds.O=m.ou[0];m.odds.U=m.ou[1]}if(m.hc){m.odds.H=m.hc[0];m.odds.G=m.hc[1]}return}
+function sbSetOdds(m){m.odds={};if((!m.base&&!m.ou&&!m.hc)||m.status==='ft'||m.status==='void')return;
+  if(m.status==='pre'){if(Date.now()>=m.start)return;m.odds={...(m.base||{})};if(m.ou){m.odds.O=m.ou[0];m.odds.U=m.ou[1]}if(m.hc){m.odds.H=m.hc[0];m.odds.G=m.hc[1]}return}
   // in play: only for sports where score and clock are enough to price the game, and never in the closing minutes
-  const S=SBS[m.sport];if((S.type!=='goals'&&S.type!=='points')||m.t>=.93||Date.now()-m.seen>SBFEED.stale)return;const P=sbProbs(m);if(Math.max(...Object.values(P))>.965)return;m.odds=sbQuote(P,SB_LIVE_MARGIN)}
+  if(!m.base)return;const S=SBS[m.sport];if((S.type!=='goals'&&S.type!=='points')||m.t>=.93||Date.now()-m.seen>SBFEED.stale)return;const P=sbProbs(m);if(Math.max(...Object.values(P))>.965)return;m.odds=sbQuote(P,SB_LIVE_MARGIN)}
 // the feed answers for one day (YYYYMMDD) or one month (YYYYMM) at a time, counted in US Eastern days
 const sbDay=t=>new Date(t-5*36e5).toISOString().slice(0,10).replace(/-/g,'');
 function sbSpan(k){const y=+k.slice(0,4),m=+k.slice(4,6)-1,d=+k.slice(6)||1;return[Date.UTC(y,m,d,5),k.length>6?Date.UTC(y,m,d+1,5):Date.UTC(y,m+1,1,5)]}
@@ -5304,8 +5308,8 @@ async function sbSync(){if(SB.busy||document.hidden&&SB.ok)return;const now=Date
   const paint=f=>{const t=Date.now();if(!f&&t-last<700)return;last=t;SB.matches=Object.values(SB.by).flat();sbSettle();if(SB.view?.isConnected){const s=sbShape();if(s!==SB.shape){SB.shape=s;sbRenderMain()}else sbRefresh()}};
   await Promise.all(Array.from({length:5},async()=>{while(n<q.length){const j=q[n++];try{await j[2]();good++}catch(e){if(e.status!==400&&e.status!==404)bad++}paint()}}));
   SB.busy=0;SB.loaded=1;if(!good&&bad)SB.feedErr='The match feed is not answering right now';SB.shape='';paint(true)}
-const sbShape=()=>SB.matches.map(m=>m.id+m.status+(m.odds['1']?1:0)).join();
-function sbTick(){const now=Date.now();let ch=false;SB.matches.forEach(m=>{if((m.status==='pre'&&now>=m.start&&m.odds['1'])||(m.status==='live'&&m.odds['1']&&now-m.seen>SBFEED.stale)){m.odds={};ch=true}});if(ch&&SB.view?.isConnected)sbRefresh();sbSync()}
+const sbShape=()=>SB.matches.map(m=>m.id+m.status+(sbHas(m)?1:0)).join();
+function sbTick(){const now=Date.now();let ch=false;SB.matches.forEach(m=>{if((m.status==='pre'&&now>=m.start&&sbHas(m))||(m.status==='live'&&sbHas(m)&&now-m.seen>SBFEED.stale)){m.odds={};ch=true}});if(ch&&SB.view?.isConnected)sbRefresh();sbSync()}
 /* ---------- bets ---------- */
 function sbBets(){const a=curAcct();if(!a)return[];return a.sb||(a.sb=[])}
 const sbM=id=>SB.matches.find(m=>m.id===id);
@@ -5331,7 +5335,7 @@ function sbAddSel(mid,pick){const m=sbM(mid);if(!m||m.status==='ft'||!m.odds[pic
   SFX.play('click');sbSlipOpen=true;sbRenderSlip();sbMarkSel()}
 function sbPlace(sels,stake,type){if(balance===null){openAuth('register');toast('Create an account to place bets');return false}
   stake=Math.round(+stake*100)/100;if(!(stake>=0.1))return toast('Minimum stake is $0.10'),false;
-  const legs=[];let soft=false;for(const s of sels){const m=sbM(s.mid);if(!m||m.status==='ft'||m.status==='void'||!m.odds[s.pick]||(m.status==='pre'&&Date.now()>=m.start))return toast('Betting on one of your selections is paused right now'),false;if(m.soft||m.status==='live')soft=true;legs.push({mid:m.id,lk:m.lk,start:m.start,line:m.line,hl:m.hl,pick:s.pick,odds:m.odds[s.pick],label:sbPickName(m,s.pick),teams:`${m.home} – ${m.away}`,sport:m.sport,live:m.status==='live'})}
+  const legs=[];let soft=false;for(const s of sels){const m=sbM(s.mid);if(!m||m.status==='ft'||m.status==='void'||!m.odds[s.pick]||(m.status==='pre'&&Date.now()>=m.start))return toast('Betting on one of your selections is paused right now'),false;if((m.soft&&!/[OUHG]/.test(s.pick))||m.status==='live')soft=true;legs.push({mid:m.id,lk:m.lk,start:m.start,line:m.line,hl:m.hl,pick:s.pick,odds:m.odds[s.pick],label:sbPickName(m,s.pick),teams:`${m.home} – ${m.away}`,sport:m.sport,live:m.status==='live'})}
   if(soft&&stake>SB_SOFT_MAX)return toast(`The maximum stake on this selection is ${usd0(SB_SOFT_MAX)}`),false;
   const odds=cents(legs.reduce((a,l)=>a*l.odds,1));if(capBet(stake,odds)||!take(stake))return false;
   sbBets().unshift({id:'SB'+Date.now().toString(36).toUpperCase(),type,legs,stake,odds,coin:wsel,status:'open',placed:Date.now()});moneySave();accPersist();saveAccount();
@@ -5358,7 +5362,7 @@ let sbHeroI=0,sbHeroT=null;
 function sbHeroHTML(){return `<div class="sb-hero">${SB_HERO.map((h,i)=>`<div class="sb-slide${i===sbHeroI?' on':''}" style="--c:${h.c};--c2:${h.c2}"><div class="sb-htxt"><span class="tag">Volta Sports</span><h2>${h.t}</h2><p>${h.s}</p></div><div class="sb-hart">${gfx({soccer:'soccer',cs2:'trophy',basketball:'basketball'}[h.k])}</div></div>`).join('')}
   <button class="sb-hnav l" data-hero="-1" aria-label="Previous">‹</button><button class="sb-hnav r" data-hero="1" aria-label="Next">›</button><div class="sb-dots">${SB_HERO.map((_,i)=>`<i class="${i===sbHeroI?'on':''}"></i>`).join('')}</div></div>`}
 function sbList(){let a=SB.matches.slice();if(SB.sport)a=a.filter(m=>m.sport===SB.sport);if(SB.q){const q=SB.q.toLowerCase();a=a.filter(m=>[m.home,m.away,m.league,m.country,SBS[m.sport].n].join(' ').toLowerCase().includes(q))}
-  if(SB.tab==='live')a=a.filter(m=>m.status==='live');else if(SB.tab==='upcoming')a=a.filter(m=>m.status==='pre');else a=a.filter(m=>m.status!=='void'&&(m.status!=='ft'||Date.now()-m.ended<60000));if(SB.tab!=='live')a=a.filter(m=>m.status==='live'||m.odds['1']||SB.q);
+  if(SB.tab==='live')a=a.filter(m=>m.status==='live');else if(SB.tab==='upcoming')a=a.filter(m=>m.status==='pre');else a=a.filter(m=>m.status!=='void'&&(m.status!=='ft'||Date.now()-m.ended<60000));if(SB.tab!=='live')a=a.filter(m=>m.status==='live'||sbHas(m)||SB.q);
   return a.sort((x,y)=>(x.status==='live'?0:x.status==='pre'?1:2)-(y.status==='live'?0:y.status==='pre'?1:2)||x.start-y.start)}
 function sbMyBets(){const bs=sbBets();if(balance===null)return `<div class="sb-empty">Sign in to see your sports bets.<button class="btn primary" data-auth="login">Sign in</button></div>`;
   if(!bs.length)return `<div class="sb-empty">You have no sports bets yet. Tap any odds to add a selection to your betslip.</div>`;
@@ -5366,11 +5370,11 @@ function sbMyBets(){const bs=sbBets();if(balance===null)return `<div class="sb-e
     ${b.legs.map(l=>{const m=sbM(l.mid);return `<div class="sb-leg">${sbIc(l.sport,'sm')}<div><b>${l.label}</b><small>${l.teams}${m&&m.status==='void'?' · Cancelled':m&&m.status!=='pre'?` · ${m.score.join(':')}${m.status==='live'?' live':''}`:l.final?` · ${l.final}`:''}</small></div><em class="${l.res||''}">${l.odds.toFixed(2)}</em></div>`}).join('')}
     <footer><span>Stake <b>${usd(b.stake)}</b></span><span>Odds <b>${oddsText(b.odds)}</b></span><span>${b.status==='won'?'Paid':b.status==='lost'||b.status==='void'?'Returned':'To win'} <b>${usd(b.status==='won'||b.status==='void'?b.payout:b.status==='lost'?0:b.stake*b.odds)}</b></span></footer><small class="sb-bid">${b.id} · ${new Date(b.placed).toLocaleString()}</small></article>`).join('')}</div>`}
 function sbRenderMain(){const v=SB.view;if(!v||!v.isConnected)return;sbNavSync();const main=v.querySelector('.sb-main');
-  const counts=Object.fromEntries(SB_SPORTS.map(S=>[S.k,SB.matches.filter(m=>m.sport===S.k&&(m.status==='live'||(m.status==='pre'&&m.odds['1']))).length]));
+  const counts=Object.fromEntries(SB_SPORTS.map(S=>[S.k,SB.matches.filter(m=>m.sport===S.k&&(m.status==='live'||(m.status==='pre'&&sbHas(m)))).length]));
   v.querySelectorAll('.sb-bar [data-sp]').forEach(b=>b.classList.toggle('on',(b.dataset.sp||null)===(SB.sport||'')||(b.dataset.sp==='live'&&SB.tab==='live'&&!SB.sport)));
   v.querySelectorAll('.sb-tabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===SB.tab));
   if(SB.tab==='mybets'){main.innerHTML=sbMyBets();return}
-  const list=sbList(),feat=SB.tab==='popular'&&!SB.sport&&!SB.q?SB.matches.filter(m=>m.status==='live'||m.status==='pre').sort((a,b)=>(a.status==='live'?0:1)-(b.status==='live'?0:1)||(b.sport==='soccer')-(a.sport==='soccer')||a.start-b.start).filter(m=>m.odds['1']&&!m.soft).slice(0,4):[];
+  const list=sbList(),feat=SB.tab==='popular'&&!SB.sport&&!SB.q?SB.matches.filter(m=>m.status==='live'||m.status==='pre').sort((a,b)=>(a.status==='live'?0:1)-(b.status==='live'?0:1)||(b.sport==='soccer')-(a.sport==='soccer')||a.start-b.start).filter(m=>sbHas(m)&&!m.soft).slice(0,4):[];
   main.innerHTML=`${SB.tab==='popular'&&!SB.sport&&!SB.q?sbHeroHTML():''}${SB.q?`<div class="sb-qres">${list.length} result${list.length===1?'':'s'} for “${SB.q.replace(/[<>&"]/g,'')}”<button data-clrq>Clear</button></div>`:''}
     ${SB.feedErr?`<div class="sb-note">${SB.feedErr}. Showing the last data we received.</div>`:''}
     ${feat.length?`<div class="sb-feats">${feat.map(sbFeatured).join('')}</div>`:''}
