@@ -5202,6 +5202,9 @@ const SB_LG=[
  ['basketball/mens-college-basketball','basketball','USA','NCAA',{by:4,q:20,n:2,mu:148}],['basketball/wnba','basketball','USA','WNBA',{by:4,q:10,n:4,mu:165}],['football/college-football','football','USA','NCAA Football',{q:15,n:4}],['baseball/mlb','baseball','USA','MLB',{by:4}],
  ['rugby/267979','rugby','England','Premiership Rugby'],['rugby/270559','rugby','France','Top 14'],['rugby/270557','rugby','Europe','United Rugby Championship'],['rugby/271937','rugby','Europe','Champions Cup'],['rugby/180659','rugby','Europe','Six Nations'],['australian-football/afl','afl','Australia','AFL']
 ].map(([path,sport,country,league,o])=>({path,sport,country,league,...(o||{})}));
+// smaller leagues: loaded after the big ones and refreshed less often (lo). A league the feed does not know is skipped by itself.
+"eng.4|England|League Two;eng.5|England|National League;eng.trophy|England|EFL Trophy;eng.w.1|England|Women's Super League;sco.2|Scotland|Championship;sco.tennents|Scotland|Scottish Cup;sco.cis|Scotland|League Cup;ger.2|Germany|2. Bundesliga;ita.2|Italy|Serie B;ita.super_cup|Italy|Super Cup;esp.super_cup|Spain|Super Cup;esp.w.1|Spain|Liga F;fra.2|France|Ligue 2;fra.coupe_de_france|France|Coupe de France;fra.w.1|France|Women's Première Ligue;ned.2|Netherlands|Eerste Divisie;ned.cup|Netherlands|KNVB Cup;por.taca.portugal|Portugal|Taça de Portugal;aut.1|Austria|Bundesliga;den.1|Denmark|Superliga;swe.1|Sweden|Allsvenskan;nor.1|Norway|Eliteserien;rus.1|Russia|Premier League;cyp.1|Cyprus|First Division;isr.1|Israel|Premier League;rou.1|Romania|Liga I;uefa.wchampions|Europe|Women's Champions League;uefa.euroq|Europe|Euro Qualifying;afc.asian.cup|Asia|Asian Cup;afc.champions|Asia|AFC Champions League;afc.cup|Asia|AFC Champions League Two;ksa.kings.cup|Saudi Arabia|King's Cup;jpn.1|Japan|J1 League;chn.1|China|Super League;ind.1|India|Super League;tha.1|Thailand|Thai League 1;idn.1|Indonesia|Liga 1;mys.1|Malaysia|Super League;sgp.1|Singapore|Premier League;aus.w.1|Australia|A-League Women;rsa.1|South Africa|Premiership;nga.1|Nigeria|Premier League;gha.1|Ghana|Premier League;ken.1|Kenya|Premier League;caf.champions|Africa|CAF Champions League;caf.confed|Africa|Confederation Cup;conmebol.libertadores|South America|Copa Libertadores;conmebol.sudamericana|South America|Copa Sudamericana;bra.2|Brazil|Série B;bra.copa_do_brazil|Brazil|Copa do Brasil;bra.camp.paulista|Brazil|Paulista;bra.camp.carioca|Brazil|Carioca;arg.2|Argentina|Primera Nacional;arg.copa|Argentina|Copa Argentina;col.1|Colombia|Primera A;chi.1|Chile|Primera División;per.1|Peru|Liga 1;uru.1|Uruguay|Primera División;ecu.1|Ecuador|LigaPro;par.1|Paraguay|Primera División;bol.1|Bolivia|División Profesional;ven.1|Venezuela|Primera División;crc.1|Costa Rica|Primera División;gua.1|Guatemala|Liga Nacional;hon.1|Honduras|Liga Nacional;slv.1|El Salvador|Primera División;mex.2|Mexico|Liga de Expansión;usa.usl.1|USA|USL Championship;usa.nwsl|USA|NWSL;usa.open|USA|US Open Cup;concacaf.champions|North America|Champions Cup;concacaf.nations.league|North America|Nations League;concacaf.leagues.cup|North America|Leagues Cup;fifa.world|World|World Cup;fifa.wwc|World|Women's World Cup;fifa.cwc|World|Club World Cup;fifa.friendly.w|World|Women's Friendly;club.friendly|World|Club Friendly".split(';').forEach(x=>{const [k,country,league]=x.split('|');SB_LG.push({path:'soccer/'+k,sport:'soccer',country,league,lo:1})});
+[['basketball/nbl','basketball','Australia','NBL',{q:10,n:4,mu:176}],['basketball/womens-college-basketball','basketball','USA','NCAA Women',{q:10,n:4,mu:132,by:2}],['basketball/nba-development','basketball','USA','G League',{q:12,n:4,mu:228}],['hockey/mens-college-hockey','hockey','USA','NCAA Hockey',{q:20,n:3,by:3}],['football/cfl','football','Canada','CFL',{q:15,n:4}],['football/ufl','football','USA','UFL',{q:15,n:4}],['mma/pfl','mma','World','PFL'],['baseball/college-baseball','baseball','USA','NCAA Baseball',{by:2}],['rugby/242041','rugby','World','Super Rugby'],['rugby/244293','rugby','World','Rugby Championship'],['rugby/164205','rugby','World','Rugby World Cup'],['rugby-league/3','rugby','Australia','NRL']].forEach(([path,sport,country,league,o])=>SB_LG.push({path,sport,country,league,lo:1,...(o||{})}));
 const SB_LGM=Object.fromEntries(SB_LG.map(l=>[l.path,l]));
 const SB_ICON={
   soccer:'<circle cx="12" cy="12" r="9"/><path d="m12 7.5 3.4 2.5-1.3 4h-4.2l-1.3-4zM12 3v4.5M15.4 10l4.7-1.6M14.1 14l2.9 4.3M9.9 14 7 18.3M8.6 10 3.9 8.4"/>',
@@ -5225,7 +5228,7 @@ const SB_SPORTS=[
   {k:'afl',n:'Aussie Rules',type:'points',mu:165,inc:[6,6,6,1]}];
 const SBS=Object.fromEntries(SB_SPORTS.map(s=>[s.k,s]));
 const SB_MARGIN=.055,SB_LIVE_MARGIN=.09,SB_SOFT_MAX=500;
-let SB={matches:[],by:{},timer:null,slip:[],mode:'single',stake:{},multiStake:10,quick:false,quickStake:5,tab:'popular',sport:null,view:null,at:{},bad:{},busy:0,loaded:0,ok:0,feedErr:''};
+let SB={matches:[],by:{},timer:null,slip:[],mode:'single',stake:{},multiStake:10,quick:false,quickStake:5,tab:'popular',sport:null,view:null,at:{},bad:{},dead:{},busy:0,loaded:0,ok:0,feedErr:''};
 const sbHash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
 const SB_COL={};
 function sbCrest(name,sz=28){const h=sbHash(name),q=SB_COL[name]||[],c1=q[0]||`hsl(${h%360} 70% 52%)`,c2=q[1]||`hsl(${(h>>4)%360} 55% 28%)`,ini=name.replace(/^(FC|AFC|CD|UD|CF|SV|TSV|VfB|VfL|SC|Real|AS|SS|RC|1\.)\s+/,'').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase().replace(/[^\p{L}\p{N}]/gu,''),sh=h%3;
@@ -5265,7 +5268,9 @@ function sbParse(L,j,all){const out=[],now=Date.now();
     // market price, else our own from the season records
     const o=(c.odds||[]).find(x=>x&&(x.moneyline||x.homeTeamOdds||x.drawOdds)),ml=k=>o?.moneyline?.[k]?.close?.odds??o?.moneyline?.[k]?.open?.odds,pr={};
     if(o){const v={'1':ml('home')??o.homeTeamOdds?.moneyLine,'2':ml('away')??o.awayTeamOdds?.moneyLine};if(m.three)v.X=ml('draw')??o.drawOdds?.moneyLine;for(const k in v){const d=sbDec(v[k]);if(d>1.005)pr[k]=d}
-      const tl=+(o.overUnder??String(o.total?.over?.close?.line||'').replace(/[^\d.]/g,''))||0,ov=sbDec(o.total?.over?.close?.odds),un=sbDec(o.total?.under?.close?.odds);if(tl){m.tot=tl;if(ov>1&&un>1){m.line=tl;m.ou=[ov,un]}}}
+      const tl=+(o.overUnder??String(o.total?.over?.close?.line||'').replace(/[^\d.]/g,''))||0,ov=sbDec(o.total?.over?.close?.odds),un=sbDec(o.total?.under?.close?.odds);if(tl){m.tot=tl;if(ov>1&&un>1){m.line=tl;m.ou=[ov,un]}}
+      // handicap: only whole and half lines, so a bet is won, lost or returned, never split
+      const ps=o.pointSpread,hx=ps?.home?.close,ax=ps?.away?.close,hl=parseFloat(hx?.line),al=parseFloat(ax?.line),h1=sbDec(hx?.odds),h2=sbDec(ax?.odds);if(hl&&hl===-al&&hl*2===Math.round(hl*2)&&h1>1&&h2>1){m.hl=hl;m.hc=[h1,h2]}}
     const full=pr['1']&&pr['2']&&(!m.three||pr.X);
     if(old?.base&&m.status!=='pre'){m.base=old.base;m.soft=old.soft;if(old.tot&&!m.tot)m.tot=old.tot}
     else if(full){m.base=pr}
@@ -5277,22 +5282,22 @@ function sbParse(L,j,all){const out=[],now=Date.now();
     out.push(m)};
   (j.events||[]).forEach(e=>{try{const g=e.groupings;if(g)g.forEach(x=>{if(/singles/i.test(x.grouping?.slug||x.grouping?.displayName||''))(x.competitions||[]).forEach(c=>add(e,c))});else(e.competitions||[]).forEach(c=>add(e,c))}catch(x){console.warn('feed',x)}});return out}
 function sbSetOdds(m){m.odds={};if(!m.base||m.status==='ft'||m.status==='void')return;
-  if(m.status==='pre'){if(Date.now()>=m.start)return;m.odds={...m.base};if(m.ou){m.odds.O=m.ou[0];m.odds.U=m.ou[1]}return}
+  if(m.status==='pre'){if(Date.now()>=m.start)return;m.odds={...m.base};if(m.ou){m.odds.O=m.ou[0];m.odds.U=m.ou[1]}if(m.hc){m.odds.H=m.hc[0];m.odds.G=m.hc[1]}return}
   // in play: only for sports where score and clock are enough to price the game, and never in the closing minutes
   const S=SBS[m.sport];if((S.type!=='goals'&&S.type!=='points')||m.t>=.93||Date.now()-m.seen>SBFEED.stale)return;const P=sbProbs(m);if(Math.max(...Object.values(P))>.965)return;m.odds=sbQuote(P,SB_LIVE_MARGIN)}
 // the feed answers for one day (YYYYMMDD) or one month (YYYYMM) at a time, counted in US Eastern days
 const sbDay=t=>new Date(t-5*36e5).toISOString().slice(0,10).replace(/-/g,'');
 function sbSpan(k){const y=+k.slice(0,4),m=+k.slice(4,6)-1,d=+k.slice(6)||1;return[Date.UTC(y,m,d,5),k.length>6?Date.UTC(y,m,d+1,5):Date.UTC(y,m+1,1,5)]}
 async function sbPull(path,key,all){const L=SB_LGM[path];if(!L)return;SB.at[path+key]=Date.now();
-  const r=await fetch(`${SBFEED.base}${path}/scoreboard?dates=${key}`,{cache:'no-store'});if(!r.ok){SB.bad[path+key]=(SB.bad[path+key]||0)+1;throw Object.assign(new Error('feed '+r.status),{status:r.status})}
+  const r=await fetch(`${SBFEED.base}${path}/scoreboard?dates=${key}`,{cache:'no-store'});if(!r.ok){SB.bad[path+key]=(SB.bad[path+key]||0)+1;if(L.lo&&(r.status===400||r.status===404))SB.dead[path]=1;throw Object.assign(new Error('feed '+r.status),{status:r.status})}
   const got=sbParse(L,await r.json(),all),ids=new Set(got.map(m=>m.id)),[a,z]=sbSpan(key);SB.by[path]=got.concat((SB.by[path]||[]).filter(m=>!ids.has(m.id)&&(m.start<a||m.start>=z||m.status==='live')));SB.ok=Date.now();SB.feedErr=''}
 // what to ask for in a league: busy leagues day by day, the rest by month (day by day if a month is refused)
 function sbKeys(L,now){const days=n=>Array.from({length:n+1},(_,i)=>sbDay(now+(i-(n>4?0:1))*864e5));if(L.by)return days(L.by);const ms=[...new Set([sbDay(now-864e5),sbDay(now+SBFEED.days*864e5)].map(k=>k.slice(0,6)))];return ms.some(k=>SB.bad[L.path+k]>1)?days(SBFEED.days):ms}
 const sbOpenLegs=()=>(curAcct()?.sb||[]).filter(b=>b.status==='open').flatMap(b=>b.legs.filter(l=>!l.res&&l.lk));
 // what needs asking for now: live leagues often, everything else now and then, old open bets by their own date
 async function sbSync(){if(SB.busy||document.hidden&&SB.ok)return;const now=Date.now(),q=[],view=!!(SB.view&&SB.view.isConnected),legs=sbOpenLegs(),lk=new Set(legs.map(l=>l.lk));
-  SB_LG.forEach((L,i)=>{if(!view&&!lk.has(L.path))return;const ms=SB.by[L.path]||[],hot=new Set(ms.filter(m=>m.status==='live'||(m.status==='pre'&&m.start<now+3e5)).map(m=>sbDay(m.start)));
-    sbKeys(L,now).forEach((k,n)=>{if(now-(SB.at[L.path+k]||0)>SBFEED.all)q.push([SB.at[L.path+k]?2:L.by&&n>1?1:0,i,()=>sbPull(L.path,k)])});
+  SB_LG.forEach((L,i)=>{if(SB.dead[L.path]||!view&&!lk.has(L.path))return;const ms=SB.by[L.path]||[],hot=new Set(ms.filter(m=>m.status==='live'||(m.status==='pre'&&m.start<now+3e5)).map(m=>sbDay(m.start)));
+    sbKeys(L,now).forEach((k,n)=>{if(now-(SB.at[L.path+k]||0)>(L.lo?(ms.length?SBFEED.all*2.5:SBFEED.all*8):SBFEED.all))q.push([SB.at[L.path+k]?2:L.lo?1.5:L.by&&n>1?1:0,i,()=>sbPull(L.path,k)])});
     hot.forEach(k=>{if(now-(SB.at[L.path+k]||0)>SBFEED.live)q.push([0,i,()=>sbPull(L.path,k)])})});
   legs.filter(l=>l.start<now-864e5).forEach(l=>{const k=sbDay(l.start);if(now-(SB.at[l.lk+k]||0)>SBFEED.all){SB.at[l.lk+k]=now;q.push([0,99,()=>sbPull(l.lk,k,true)])}});
   if(!q.length)return;q.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);SB.busy=1;let bad=0,good=0,n=0,last=0;
@@ -5304,10 +5309,12 @@ function sbTick(){const now=Date.now();let ch=false;SB.matches.forEach(m=>{if((m
 /* ---------- bets ---------- */
 function sbBets(){const a=curAcct();if(!a)return[];return a.sb||(a.sb=[])}
 const sbM=id=>SB.matches.find(m=>m.id===id);
-const sbPickName=(m,p)=>p==='1'?m.home:p==='2'?m.away:p==='O'?`Over ${m.line}`:p==='U'?`Under ${m.line}`:'Draw';
+const sbPickName=(m,p)=>p==='1'?m.home:p==='2'?m.away:p==='O'?`Over ${m.line}`:p==='U'?`Under ${m.line}`:p==='H'?`${m.home} ${sbSgn(m.hl)}`:p==='G'?`${m.away} ${sbSgn(-m.hl)}`:'Draw';
+const sbSgn=v=>(v>0?'+':'')+v;
 // 'won', 'lost' or 'void' for one leg of a finished game
 function sbLegRes(l,m){if(m.status==='void')return'void';let s=m.score;if(m.reg){if(m.reg==='void')return'void';s=m.reg}
   if(l.pick==='O'||l.pick==='U'){const T=s[0]+s[1];return T===l.line?'void':(T>l.line)===(l.pick==='O')?'won':'lost'}
+  if(l.pick==='H'||l.pick==='G'){const d=(s[0]-s[1]+l.hl)*(l.pick==='H'?1:-1);return d===0?'void':d>0?'won':'lost'}
   const w=SBS[m.sport].type==='sets'||SBS[m.sport].type==='fight'?m.win:s[0]>s[1]?'1':s[0]<s[1]?'2':m.three?'X':m.win;if(!w)return'void';return w===l.pick?'won':'lost'}
 function sbSettle(){const a=curAcct();if(!a||!a.sb)return;let paid=0,back=0,any=false;
   a.sb.filter(b=>b.status==='open').forEach(b=>{
@@ -5324,7 +5331,7 @@ function sbAddSel(mid,pick){const m=sbM(mid);if(!m||m.status==='ft'||!m.odds[pic
   SFX.play('click');sbSlipOpen=true;sbRenderSlip();sbMarkSel()}
 function sbPlace(sels,stake,type){if(balance===null){openAuth('register');toast('Create an account to place bets');return false}
   stake=Math.round(+stake*100)/100;if(!(stake>=0.1))return toast('Minimum stake is $0.10'),false;
-  const legs=[];let soft=false;for(const s of sels){const m=sbM(s.mid);if(!m||m.status==='ft'||m.status==='void'||!m.odds[s.pick]||(m.status==='pre'&&Date.now()>=m.start))return toast('Betting on one of your selections is paused right now'),false;if(m.soft||m.status==='live')soft=true;legs.push({mid:m.id,lk:m.lk,start:m.start,line:m.line,pick:s.pick,odds:m.odds[s.pick],label:sbPickName(m,s.pick),teams:`${m.home} – ${m.away}`,sport:m.sport,live:m.status==='live'})}
+  const legs=[];let soft=false;for(const s of sels){const m=sbM(s.mid);if(!m||m.status==='ft'||m.status==='void'||!m.odds[s.pick]||(m.status==='pre'&&Date.now()>=m.start))return toast('Betting on one of your selections is paused right now'),false;if(m.soft||m.status==='live')soft=true;legs.push({mid:m.id,lk:m.lk,start:m.start,line:m.line,hl:m.hl,pick:s.pick,odds:m.odds[s.pick],label:sbPickName(m,s.pick),teams:`${m.home} – ${m.away}`,sport:m.sport,live:m.status==='live'})}
   if(soft&&stake>SB_SOFT_MAX)return toast(`The maximum stake on this selection is ${usd0(SB_SOFT_MAX)}`),false;
   const odds=cents(legs.reduce((a,l)=>a*l.odds,1));if(capBet(stake,odds)||!take(stake))return false;
   sbBets().unshift({id:'SB'+Date.now().toString(36).toUpperCase(),type,legs,stake,odds,coin:wsel,status:'open',placed:Date.now()});moneySave();accPersist();saveAccount();
@@ -5338,7 +5345,7 @@ function sbWhen(m){if(m.status==='ft')return'<span class="sb-ft">Finished</span>
   return `<span class="sb-time">${same?'Today':tmr?'Tomorrow':d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}, ${tm}</span>`}
 const sbOddsBtn=(m,k,lab)=>{const o=m.odds?.[k],sel=SB.slip.some(s=>s.mid===m.id&&s.pick===k),mv=m.mv?.[k]||0;
   return `<button class="sb-odd${sel?' sel':''}${!o||m.status==='ft'?' off':''}" data-mid="${m.id}" data-pick="${k}" ${!o||m.status==='ft'?'disabled':''}><span>${lab}</span><b class="${mv>0?'up':mv<0?'dn':''}">${o?oddsText(o):'–'}</b></button>`};
-const sbOddsRow=m=>`<div class="sb-odds${m.three?'':' two'}">${sbOddsBtn(m,'1','1')}${m.three?sbOddsBtn(m,'X','draw'):''}${sbOddsBtn(m,'2','2')}</div>${m.ou&&m.status==='pre'?`<div class="sb-odds two sb-ou">${sbOddsBtn(m,'O','Over '+m.line)}${sbOddsBtn(m,'U','Under '+m.line)}</div>`:''}`;
+const sbOddsRow=m=>`<div class="sb-odds${m.three?'':' two'}">${sbOddsBtn(m,'1','1')}${m.three?sbOddsBtn(m,'X','draw'):''}${sbOddsBtn(m,'2','2')}</div>${m.ou&&m.status==='pre'?`<div class="sb-odds two sb-ou">${sbOddsBtn(m,'O','Over '+m.line)}${sbOddsBtn(m,'U','Under '+m.line)}</div>`:''}${m.hc&&m.status==='pre'?`<div class="sb-odds two sb-ou">${sbOddsBtn(m,'H','1 ('+sbSgn(m.hl)+')')}${sbOddsBtn(m,'G','2 ('+sbSgn(-m.hl)+')')}</div>`:''}`;
 const sbScore=(m,i)=>m.status==='pre'?'':`<b class="sb-sc" data-sc="${m.id}:${i}">${m.score[i]}</b>`;
 function sbFeatured(m){return `<article class="sb-feat" data-m="${m.id}"><header><span>${sbIc(m.sport,'sm')}${m.country?m.country+' · ':''}${m.league}</span><span data-when="${m.id}">${sbWhen(m)}</span></header>
   <div class="sb-fteams"><div>${sbCrest(m.home,40)}<b>${m.home}</b></div><div class="sb-fsc">${m.status==='pre'?'<em>vs</em>':`<i data-sc="${m.id}:0">${m.score[0]}</i><i data-sc="${m.id}:1">${m.score[1]}</i>`}</div><div>${sbCrest(m.away,40)}<b>${m.away}</b></div></div>
